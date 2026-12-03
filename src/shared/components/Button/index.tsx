@@ -135,7 +135,11 @@ export const Button: React.FC<Props> = ({
         }
 
         return (
-          <PixelViewBox style={buttonStyle} options={pixelBoxOptions}>
+          <PixelViewBox
+            // @ts-expect-error PixelKit's RN 0.86 types reject the app's readonly RN 0.87 style arrays.
+            style={buttonStyle}
+            options={pixelBoxOptions}
+          >
             <Typography
               numberOfLines={1}
               type="h5"

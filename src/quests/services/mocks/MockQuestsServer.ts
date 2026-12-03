@@ -1,4 +1,5 @@
 import { singleton } from 'tsyringe'
+import { v4 as uuidv4 } from 'uuid'
 
 import { QUEST_PERCENTAGE_RANGE } from '../../constants/constraints'
 import { Quest, QuestSketchKind, QuestSketchPreset } from '../../types/Quests'
@@ -24,7 +25,7 @@ const createSeedQuest = (index: number): Quest => {
   )
 
   return {
-    id: `quest-${index}`,
+    id: uuidv4(),
     label: `Quest ${index + 1}`,
     percentage: (index * MOCK_PERCENTAGE_STEP) % (QUEST_PERCENTAGE_RANGE + 1),
     sketch: {

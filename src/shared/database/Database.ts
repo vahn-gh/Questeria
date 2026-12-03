@@ -42,7 +42,7 @@ export class Database {
         path: DATABASE_FILE_NAME,
         schema: [QuestsSchema, QuestOutboxSchema, SyncMetaSchema],
         schemaVersion: 5,
-        deleteRealmIfMigrationNeeded: true,
+        deleteRealmIfMigrationNeeded: false,
       })
       console.info('[DB] Database open!')
 
