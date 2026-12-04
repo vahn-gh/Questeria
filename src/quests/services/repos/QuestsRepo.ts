@@ -6,9 +6,9 @@ import { AbstractRepo } from 'shared/database/AbstractRepo'
 
 import { LocalUpdateType } from '../../types/QuestSync'
 import { Quest, QuestDraft } from '../../types/Quests'
-import { QuestOutbox } from '../dao/QuestOutbox'
+import { QuestOutboxDao } from '../dao/QuestOutboxDao'
 import { QuestRowAdapter } from '../adapters/QuestRowAdapter'
-import { QuestRows } from '../dao/QuestRows'
+import { QuestRowsDao } from '../dao/QuestRowsDao'
 import { QuestsSchema } from '../schemas/QuestsSchema'
 
 const QUESTS_SORT: [string, boolean][] = [
@@ -19,8 +19,8 @@ const QUESTS_SORT: [string, boolean][] = [
 @singleton()
 export class QuestsRepo extends AbstractRepo {
   private questRowAdapter = container.resolve(QuestRowAdapter)
-  private questRows = container.resolve(QuestRows)
-  private questOutbox = container.resolve(QuestOutbox)
+  private questRowsDao = container.resolve(QuestRowsDao)
+  private questOutboxDao = container.resolve(QuestOutboxDao)
 
   async loadQuests(count: number): Promise<Quest[]> {
     const realm = await this.getAvailableInstance()
@@ -48,8 +48,8 @@ export class QuestsRepo extends AbstractRepo {
     }
 
     realm.write(() => {
-      this.questRows.save(realm, quest)
-      this.questOutbox.queue(realm, quest.id, LocalUpdateType.Upsert)
+      this.questRowsDao.save(realm, quest)
+      this.questOutboxDao.queue(realm, quest.id, LocalUpdateType.Upsert)
     })
 
     return quest
@@ -59,8 +59,8 @@ export class QuestsRepo extends AbstractRepo {
     const realm = await this.getAvailableInstance()
 
     realm.write(() => {
-      this.questRows.save(realm, quest)
-      this.questOutbox.queue(realm, quest.id, LocalUpdateType.Upsert)
+      this.questRowsDao.save(realm, quest)
+      this.questOutboxDao.queue(realm, quest.id, LocalUpdateType.Upsert)
     })
   }
 
@@ -68,8 +68,8 @@ export class QuestsRepo extends AbstractRepo {
     const realm = await this.getAvailableInstance()
 
     realm.write(() => {
-      this.questRows.remove(realm, id)
-      this.questOutbox.queue(realm, id, LocalUpdateType.Delete)
+      this.questRowsDao.remove(realm, id)
+      this.questOutboxDao.queue(realm, id, LocalUpdateType.Delete)
     })
   }
 

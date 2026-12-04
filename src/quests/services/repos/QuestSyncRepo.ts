@@ -5,10 +5,10 @@ import { AbstractRepo } from 'shared/database/AbstractRepo'
 import { isNotNull } from 'shared/utils/isNotNull'
 
 import { LocalUpdateType, ServerSnapshot } from '../../types/QuestSync'
-import { QuestOutbox } from '../dao/QuestOutbox'
+import { QuestOutboxDao } from '../dao/QuestOutboxDao'
 import { QuestsBatch, LocalUpdate } from '../rest/QuestRest'
 import { QuestRowAdapter } from '../adapters/QuestRowAdapter'
-import { QuestRows } from '../dao/QuestRows'
+import { QuestRowsDao } from '../dao/QuestRowsDao'
 import { QuestOutboxSchema } from '../schemas/QuestOutboxSchema'
 import { QuestsSchema } from '../schemas/QuestsSchema'
 import {
@@ -28,8 +28,8 @@ const getLocalUpdateQuestId = (update: LocalUpdate) =>
 @singleton()
 export class QuestSyncRepo extends AbstractRepo {
   private questRowAdapter = container.resolve(QuestRowAdapter)
-  private questRows = container.resolve(QuestRows)
-  private questOutbox = container.resolve(QuestOutbox)
+  private questRows = container.resolve(QuestRowsDao)
+  private questOutbox = container.resolve(QuestOutboxDao)
 
   async getSyncedMeta(): Promise<SyncMeta | null> {
     const realm = await this.getAvailableInstance()

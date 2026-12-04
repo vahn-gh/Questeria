@@ -7,7 +7,7 @@ import { QuestsSchema } from '../schemas/QuestsSchema'
 
 // Must be called inside realm.write opened by a repo
 @singleton()
-export class QuestRows {
+export class QuestRowsDao {
   private questRowAdapter = container.resolve(QuestRowAdapter)
 
   save(realm: Realm, quest: Quest) {

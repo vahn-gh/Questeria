@@ -6,7 +6,7 @@ import { QuestOutboxSchema } from '../schemas/QuestOutboxSchema'
 
 // Must be called inside realm.write opened by a repo
 @singleton()
-export class QuestOutbox {
+export class QuestOutboxDao {
   queue(realm: Realm, questId: string, type: LocalUpdateType) {
     const outboxRow = {
       questId,
