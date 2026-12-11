@@ -2,18 +2,18 @@ import Realm, { UpdateMode } from 'realm'
 import { container, singleton } from 'tsyringe'
 
 import { Quest } from '../../types/Quests'
-import { QuestRowAdapter } from '../adapters/QuestRowAdapter'
+import { QuestRealmAdapter } from '../adapters/QuestRealmAdapter'
 import { QuestsSchema } from '../schemas/QuestsSchema'
 
 // Must be called inside realm.write opened by a repo
 @singleton()
 export class QuestRowsDao {
-  private questRowAdapter = container.resolve(QuestRowAdapter)
+  private questRealmAdapter = container.resolve(QuestRealmAdapter)
 
   save(realm: Realm, quest: Quest) {
     realm.create(
       QuestsSchema,
-      this.questRowAdapter.formatToRealm(quest),
+      this.questRealmAdapter.formatToRealm(quest),
       UpdateMode.Modified
     )
   }

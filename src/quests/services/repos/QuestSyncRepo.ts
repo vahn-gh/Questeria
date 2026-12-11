@@ -4,10 +4,14 @@ import { container, singleton } from 'tsyringe'
 import { AbstractRepo } from 'shared/database/AbstractRepo'
 import { isNotNull } from 'shared/utils/isNotNull'
 
-import { LocalUpdateType, ServerSnapshot } from '../../types/QuestSync'
+import {
+  LocalUpdate,
+  LocalUpdateType,
+  QuestsBatch,
+  ServerSnapshot,
+} from '../../types/QuestSync'
+import { QuestRealmAdapter } from '../adapters/QuestRealmAdapter'
 import { QuestOutboxDao } from '../dao/QuestOutboxDao'
-import { QuestsBatch, LocalUpdate } from '../rest/QuestRest'
-import { QuestRowAdapter } from '../adapters/QuestRowAdapter'
 import { QuestRowsDao } from '../dao/QuestRowsDao'
 import { QuestOutboxSchema } from '../schemas/QuestOutboxSchema'
 import { QuestsSchema } from '../schemas/QuestsSchema'
@@ -27,7 +31,7 @@ const getLocalUpdateQuestId = (update: LocalUpdate) =>
 
 @singleton()
 export class QuestSyncRepo extends AbstractRepo {
-  private questRowAdapter = container.resolve(QuestRowAdapter)
+  private questRealmAdapter = container.resolve(QuestRealmAdapter)
   private questRows = container.resolve(QuestRowsDao)
   private questOutbox = container.resolve(QuestOutboxDao)
 
@@ -141,7 +145,7 @@ export class QuestSyncRepo extends AbstractRepo {
 
     return {
       type: LocalUpdateType.Upsert,
-      quest: this.questRowAdapter.formatToQuest(questRow),
+      quest: this.questRealmAdapter.formatToQuest(questRow),
     }
   }
 

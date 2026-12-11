@@ -6,8 +6,8 @@ import { AbstractRepo } from 'shared/database/AbstractRepo'
 
 import { LocalUpdateType } from '../../types/QuestSync'
 import { Quest, QuestDraft } from '../../types/Quests'
+import { QuestRealmAdapter } from '../adapters/QuestRealmAdapter'
 import { QuestOutboxDao } from '../dao/QuestOutboxDao'
-import { QuestRowAdapter } from '../adapters/QuestRowAdapter'
 import { QuestRowsDao } from '../dao/QuestRowsDao'
 import { QuestsSchema } from '../schemas/QuestsSchema'
 
@@ -18,7 +18,7 @@ const QUESTS_SORT: [string, boolean][] = [
 
 @singleton()
 export class QuestsRepo extends AbstractRepo {
-  private questRowAdapter = container.resolve(QuestRowAdapter)
+  private questRealmAdapter = container.resolve(QuestRealmAdapter)
   private questRowsDao = container.resolve(QuestRowsDao)
   private questOutboxDao = container.resolve(QuestOutboxDao)
 
@@ -27,7 +27,7 @@ export class QuestsRepo extends AbstractRepo {
 
     return this.getSortedQuests(realm)
       .slice(0, count)
-      .map(row => this.questRowAdapter.formatToQuest(row))
+      .map(row => this.questRealmAdapter.formatToQuest(row))
   }
 
   async listenToQuestsChanges(onChange: () => void): Promise<() => void> {

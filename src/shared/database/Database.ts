@@ -6,6 +6,7 @@ import { QuestsSchema } from 'src/quests/services/schemas/QuestsSchema'
 import { SyncMetaSchema } from 'src/quests/services/schemas/SyncMetaSchema'
 
 import { DatabaseAppStateListener } from './DatabaseAppStateListener'
+import { migrateDatabase } from './DatabaseMigrations'
 
 const DATABASE_FILE_NAME = 'questeria'
 
@@ -41,7 +42,8 @@ export class Database {
       this.dbInstance = await Realm.open({
         path: DATABASE_FILE_NAME,
         schema: [QuestsSchema, QuestOutboxSchema, SyncMetaSchema],
-        schemaVersion: 5,
+        schemaVersion: 6,
+        onMigration: migrateDatabase,
         deleteRealmIfMigrationNeeded: false,
       })
       console.info('[DB] Database open!')

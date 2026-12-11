@@ -1,8 +1,11 @@
-import { LocalUpdateType, ServerSnapshot } from '../types/QuestSync'
+import { QueuedLocalUpdate } from '../services/repos/QuestSyncRepo'
+import {
+  LocalUpdateType,
+  QuestsBatch,
+  ServerSnapshot,
+} from '../types/QuestSync'
 import { Quest, QuestSketchKind, QuestSketchPreset } from '../types/Quests'
 import { QuestsSyncStore } from './QuestsSyncStore'
-import { QueuedLocalUpdate } from '../services/repos/QuestSyncRepo'
-import { QuestsBatch } from '../services/rest/QuestRest'
 
 const mockQuestSyncRepo = {
   loadLocalUpdates: jest.fn(),

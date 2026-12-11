@@ -20,7 +20,7 @@ export type QuestRow = Pick<
 >
 
 @singleton()
-export class QuestRowAdapter {
+export class QuestRealmAdapter {
   formatToRealm(quest: Quest): QuestRow {
     const { sketch } = quest
 

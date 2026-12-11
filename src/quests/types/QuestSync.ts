@@ -7,6 +7,17 @@ export enum LocalUpdateType {
   Delete = 'Delete',
 }
 
+export interface QuestsBatch {
+  quests: Quest[]
+  deletedIds: string[]
+  nextSyncToken: string
+  hasMore: boolean
+}
+
+export type LocalUpdate =
+  | { type: LocalUpdateType.Upsert; quest: Quest }
+  | { type: LocalUpdateType.Delete; id: string }
+
 export interface ServerSnapshot {
   quests: Quest[]
   syncToken: string
