@@ -1,7 +1,7 @@
 import React from 'react'
 
 import { observer } from 'mobx-react-lite'
-import { Image, View } from 'react-native'
+import { Image, type ImageSourcePropType, View } from 'react-native'
 import { PixelViewBox } from 'react-native-pixelkit'
 import { StyleSheet } from 'react-native-unistyles'
 
@@ -17,7 +17,11 @@ import {
 } from '../../types/Quests'
 
 const SKETCH_SIZE = 48
-const POTION_IMAGE = require('../PotionAnimated/res/QuesteriaPotion.png')
+
+const QUEST_IMAGES: Record<QuestSketchPreset, ImageSourcePropType> = {
+  [QuestSketchPreset.Potion]: require('../../assets/QuesteriaPotion.png'),
+  [QuestSketchPreset.Landscape]: require('../../assets/QuesteriaLandscape.png'),
+}
 
 interface Props {
   quest: Quest
@@ -72,13 +76,9 @@ interface QuestSketchImageProps {
   sketch: QuestSketch
 }
 
-// Only the potion preset has an image so far
 const QuestSketchImage = ({ sketch }: QuestSketchImageProps) => {
-  if (
-    sketch.kind === QuestSketchKind.Preset &&
-    sketch.preset === QuestSketchPreset.Potion
-  ) {
-    return <Image source={POTION_IMAGE} style={ss.sketch} />
+  if (sketch.kind === QuestSketchKind.Preset) {
+    return <Image source={QUEST_IMAGES[sketch.preset]} style={ss.sketch} />
   }
 
   return <View style={[ss.sketch, ss.sketchPlaceholder]} />
