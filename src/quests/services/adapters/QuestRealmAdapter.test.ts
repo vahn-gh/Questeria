@@ -1,7 +1,7 @@
 import { container } from 'tsyringe'
 
 import { Quest, QuestSketchKind, QuestSketchPreset } from '../../types/Quests'
-import { QuestRowAdapter } from './QuestRowAdapter'
+import { QuestRealmAdapter } from './QuestRealmAdapter'
 
 const CREATED_AT = new Date('2026-10-01T10:00:00Z')
 const UPDATED_AT = new Date('2026-10-02T10:00:00Z')
@@ -50,8 +50,8 @@ const QUESTS = [
   DRAWN_QUEST_WITH_DESCRIPTION,
 ]
 
-describe('QuestRowAdapter', () => {
-  const adapter = container.resolve(QuestRowAdapter)
+describe('QuestRealmAdapter', () => {
+  const adapter = container.resolve(QuestRealmAdapter)
 
   it.each(QUESTS)('keeps "$label" unchanged after a round trip', quest => {
     const row = adapter.formatToRealm(quest)

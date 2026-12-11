@@ -10,6 +10,18 @@ Questeria is an offline-first app for managing tasks and goals as quests. Organi
 
 ## Development
 
+### Local quest sync
+
+Set up the sibling [Questeria Backend](../Questeria_Backend/README.md) and its local `.env` first. From the backend directory, start PostgreSQL, apply migrations, and leave FastAPI running:
+
+```sh
+docker compose up -d
+uv run --env-file .env alembic upgrade head
+uv run --env-file .env fastapi dev
+```
+
+Debug builds use `http://localhost:8000` on the iOS simulator and `http://10.0.2.2:8000` on the Android emulator (its alias for the host's loopback address). Run `yarn ios` from the app directory for live iOS QA. Release builds do not connect to this unauthenticated API.
+
 ### Commit messages
 
 Commits are linted with commitlint (`@commitlint/config-conventional`), enforced via a lefthook `commit-msg` hook. Follow [Conventional Commits](https://www.conventionalcommits.org/):

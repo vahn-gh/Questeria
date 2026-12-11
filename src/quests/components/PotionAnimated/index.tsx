@@ -28,7 +28,7 @@ export const PotionSpin = () => {
 
   return (
     <Animated.Image
-      source={require('./res/QuesteriaPotion.png')}
+      source={require('../../assets/QuesteriaPotion.png')}
       style={[ss.potion, animatedStyle]}
     />
   )

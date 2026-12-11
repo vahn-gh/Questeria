@@ -35,7 +35,7 @@ export const useQuestsListProps = ({
   onLoadNextPage,
   onRefresh,
 }: QuestsListProps): QuestsListPropsReturnType => {
-  const { topInset, bottomInset } = useSafeInsets()
+  const { bottomInset } = useSafeInsets()
   const colors = useColors()
 
   const renderItem = useCallback(
@@ -61,7 +61,6 @@ export const useQuestsListProps = ({
       ),
       contentContainerStyle: {
         flexGrow: 1,
-        paddingTop: topInset,
         paddingBottom: bottomInset,
       },
     }),
@@ -72,7 +71,6 @@ export const useQuestsListProps = ({
       onRefresh,
       renderItem,
       keyExtractor,
-      topInset,
       bottomInset,
       colors,
     ]

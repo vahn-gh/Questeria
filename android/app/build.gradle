@@ -84,6 +84,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0"
+        manifestPlaceholders["usesCleartextTraffic"] = "false"
     }
     signingConfigs {
         debug {
@@ -95,6 +96,7 @@ android {
     }
     buildTypes {
         debug {
+            manifestPlaceholders["usesCleartextTraffic"] = "true"
             signingConfig signingConfigs.debug
         }
         release {
