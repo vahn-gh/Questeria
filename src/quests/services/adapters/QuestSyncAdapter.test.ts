@@ -105,6 +105,24 @@ describe('QuestSyncAdapter', () => {
       ])
     })
 
+    it('does not validate fields when formatting', () => {
+      const updates = QuestSyncAdapter.formatLocalUpdates([
+        createUpsert({ label: '', percentage: 101 }),
+      ])
+
+      expect(updates[0]).toMatchObject({
+        quest: { label: '', percentage: 101 },
+      })
+    })
+  })
+
+  describe('validateLocalUpdates', () => {
+    it('accepts valid upserts and deletes', () => {
+      expect(() =>
+        QuestSyncAdapter.validateLocalUpdates([createUpsert(), deleteUpdate])
+      ).not.toThrow()
+    })
+
     const invalidUpserts: [string, Partial<Quest>, string][] = [
       ['an invalid UUID', { id: 'not-a-uuid' }, 'Invalid quest UUID'],
       ['an empty label', { label: '' }, 'Invalid quest label length'],
@@ -136,7 +154,7 @@ describe('QuestSyncAdapter', () => {
       'rejects an upsert with %s',
       (_, overrides, message) => {
         expect(() =>
-          QuestSyncAdapter.formatLocalUpdates([
+          QuestSyncAdapter.validateLocalUpdates([
             deleteUpdate,
             createUpsert(overrides),
           ])
@@ -146,7 +164,7 @@ describe('QuestSyncAdapter', () => {
 
     it('rejects a delete with an invalid quest UUID', () => {
       expect(() =>
-        QuestSyncAdapter.formatLocalUpdates([
+        QuestSyncAdapter.validateLocalUpdates([
           { type: LocalUpdateType.Delete, id: 'not-a-uuid' },
         ])
       ).toThrow('Invalid quest UUID')

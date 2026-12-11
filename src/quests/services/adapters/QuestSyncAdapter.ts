@@ -48,6 +48,12 @@ export class QuestSyncAdapter {
     }
   }
 
+  /** @throws {Error} */
+  static validateLocalUpdates(updates: LocalUpdate[]): void {
+    updates.forEach(QuestSyncAdapter.validateLocalUpdate)
+  }
+
+  /** @throws {RangeError} */
   static formatLocalUpdates(updates: LocalUpdate[]): LocalUpdateRequest[] {
     return updates.map(QuestSyncAdapter.formatLocalUpdate)
   }
@@ -71,7 +77,8 @@ export class QuestSyncAdapter {
     return Number.isInteger(value) && value >= min && value <= max
   }
 
-  private static formatQuestToSave(quest: Quest): QuestToSave {
+  /** @throws {Error} */
+  private static validateQuestToSave(quest: Quest): void {
     const labelLength = Array.from(quest.label).length
 
     if (labelLength === 0 || labelLength > QUEST_LABEL_LENGTH) {
@@ -101,7 +108,24 @@ export class QuestSyncAdapter {
     ) {
       throw new Error('Invalid quest creation date')
     }
+  }
 
+  /** @throws {Error} */
+  private static validateLocalUpdate(update: LocalUpdate): void {
+    const id =
+      update.type === LocalUpdateType.Delete ? update.id : update.quest.id
+
+    if (!QUEST_UUID_PATTERN.test(id)) {
+      throw new Error('Invalid quest UUID')
+    }
+
+    if (update.type === LocalUpdateType.Upsert) {
+      QuestSyncAdapter.validateQuestToSave(update.quest)
+    }
+  }
+
+  /** @throws {RangeError} */
+  private static formatQuestToSave(quest: Quest): QuestToSave {
     const questToSave: QuestToSave = {
       id: quest.id,
       label: quest.label,
@@ -115,14 +139,8 @@ export class QuestSyncAdapter {
     return questToSave
   }
 
+  /** @throws {RangeError} */
   private static formatLocalUpdate(update: LocalUpdate): LocalUpdateRequest {
-    const id =
-      update.type === LocalUpdateType.Delete ? update.id : update.quest.id
-
-    if (!QUEST_UUID_PATTERN.test(id)) {
-      throw new Error('Invalid quest UUID')
-    }
-
     if (update.type === LocalUpdateType.Delete) {
       return update
     }

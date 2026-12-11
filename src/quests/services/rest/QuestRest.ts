@@ -11,6 +11,7 @@ import {
 
 @singleton()
 export class QuestRest extends AbstractRest {
+  /** @throws {Error} */
   async getQuestsSince(syncToken: string | null): Promise<QuestsBatch> {
     const { data } = await this.api.get<QuestsBatchResponse>('/sync/quests', {
       params: {
@@ -21,7 +22,10 @@ export class QuestRest extends AbstractRest {
     return QuestSyncAdapter.formatQuestsBatch(data)
   }
 
+  /** @throws {Error} */
   async postLocalUpdates(updates: LocalUpdate[]): Promise<void> {
+    QuestSyncAdapter.validateLocalUpdates(updates)
+
     await this.api.post('/sync/quests', {
       updates: QuestSyncAdapter.formatLocalUpdates(updates),
     })
