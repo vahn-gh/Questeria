@@ -1,8 +1,8 @@
 module.exports = {
   preset: '@react-native/jest-preset',
-  // mobx resolves to its ESM build under the react-native export condition; uuid ships only ESM
+  // MobX resolves to its ESM builds under the react-native export condition; uuid ships only ESM.
   transformIgnorePatterns: [
-    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|mobx|uuid)/)',
+    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|mobx(-react-lite)?|uuid)/)',
   ],
   testMatch: ['<rootDir>/{__tests__,src}/**/*.{spec,test}.{js,jsx,ts,tsx}'],
   moduleNameMapper: {
