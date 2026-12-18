@@ -1,67 +1,70 @@
 import { HttpStatusCode, isAxiosError } from 'axios'
 
-type CredentialsFormField = 'username' | 'password' | 'displayName'
-
-export interface AuthError {
-  readonly message: string
-  readonly field?: CredentialsFormField
+export enum CredentialsFormField {
+  Username = 'username',
+  Password = 'password',
+  DisplayName = 'displayName',
 }
 
-export function createAuthError({
-  message,
-  field,
-}: AuthError): Error & AuthError {
-  const error = new Error(message)
-  error.name = 'AuthError'
-
-  return Object.assign(error, { field })
-}
-
-function isAuthError(error: unknown): error is Error & AuthError {
-  return error instanceof Error && error.name === 'AuthError'
-}
-
-export function getAuthStatus(error: unknown) {
-  const axiosError = isAxiosError(error)
-
-  return axiosError ? error.response?.status : undefined
-}
-
-export function describeAuthError(error: unknown, fallback: string): AuthError {
-  const authError = isAuthError(error)
-  if (authError) {
-    return error
+export class AuthError extends Error {
+  constructor(
+    message: string,
+    readonly field?: CredentialsFormField
+  ) {
+    super(message)
+    this.name = 'AuthError'
   }
 
-  const status = getAuthStatus(error)
-  switch (status) {
-    case HttpStatusCode.Unauthorized:
-      return { message: 'Invalid username or password.' }
-    case HttpStatusCode.Conflict:
-      return { message: 'This username is already taken.', field: 'username' }
-    case HttpStatusCode.TooManyRequests:
-      return { message: 'Too many sign-in attempts. Try again later.' }
-    case HttpStatusCode.UnprocessableEntity:
-      return describeInvalidFields(error)
-    default:
-      return { message: fallback }
+  static getStatus(error: unknown) {
+    return isAxiosError(error) ? error.response?.status : undefined
   }
-}
 
-function describeInvalidFields(error: unknown): AuthError {
-  const axiosError = isAxiosError(error)
-  const detail: unknown = axiosError ? error.response?.data?.detail : undefined
-  const hasFieldDetails = Array.isArray(detail)
-  const field = hasFieldDetails ? detail[0]?.loc?.[1] : undefined
+  static from(error: unknown, fallback: string): AuthError {
+    if (error instanceof AuthError) {
+      return error
+    }
 
-  switch (field) {
-    case 'username':
-      return { message: 'Enter a valid username.', field: 'username' }
-    case 'password':
-      return { message: 'Enter a valid password.', field: 'password' }
-    case 'display_name':
-      return { message: 'Enter a valid display name.', field: 'displayName' }
-    default:
-      return { message: 'Check your details and try again.' }
+    switch (AuthError.getStatus(error)) {
+      case HttpStatusCode.Unauthorized:
+        return new AuthError('Invalid username or password.')
+      case HttpStatusCode.Conflict:
+        return new AuthError(
+          'This username is already taken.',
+          CredentialsFormField.Username
+        )
+      case HttpStatusCode.TooManyRequests:
+        return new AuthError('Too many sign-in attempts. Try again later.')
+      case HttpStatusCode.UnprocessableEntity:
+        return AuthError.fromInvalidFields(error)
+      default:
+        return new AuthError(fallback)
+    }
+  }
+
+  private static fromInvalidFields(error: unknown): AuthError {
+    const detail: unknown = isAxiosError(error)
+      ? error.response?.data?.detail
+      : undefined
+    const field = Array.isArray(detail) ? detail[0]?.loc?.[1] : undefined
+
+    switch (field) {
+      case 'username':
+        return new AuthError(
+          'Enter a valid username.',
+          CredentialsFormField.Username
+        )
+      case 'password':
+        return new AuthError(
+          'Enter a valid password.',
+          CredentialsFormField.Password
+        )
+      case 'display_name':
+        return new AuthError(
+          'Enter a valid display name.',
+          CredentialsFormField.DisplayName
+        )
+      default:
+        return new AuthError('Check your details and try again.')
+    }
   }
 }

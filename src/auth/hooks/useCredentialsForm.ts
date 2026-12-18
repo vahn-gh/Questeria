@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { describeAuthError, type AuthError } from '../services/rest/AuthError'
+import { AuthError } from '../services/rest/AuthError'
 import { useAuthStore } from '../store/AuthStore'
 import {
   CredentialsFormMode,
@@ -28,7 +28,7 @@ export const useCredentialsForm = (mode: CredentialsFormMode) => {
   const [password, setPassword] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [authError, setAuthError] = useState<AuthError | null>(null)
-  const { isBusy, canRetryOpenSession } = authStore
+  const { isAuthOperationInProgress, canRetryOpenSession } = authStore
 
   const runAuthAction = async (
     action: () => Promise<void>,
@@ -40,13 +40,13 @@ export const useCredentialsForm = (mode: CredentialsFormMode) => {
       await action()
       return true
     } catch (error) {
-      setAuthError(describeAuthError(error, fallback))
+      setAuthError(AuthError.from(error, fallback))
       return false
     }
   }
 
   const submit = async () => {
-    if (authStore.isBusy) {
+    if (authStore.isAuthOperationInProgress) {
       return
     }
 
@@ -93,7 +93,7 @@ export const useCredentialsForm = (mode: CredentialsFormMode) => {
     displayName,
     setDisplayName,
     authError,
-    isBusy,
+    isAuthOperationInProgress,
     canRetryOpenSession,
     submit,
     retry,

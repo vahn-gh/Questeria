@@ -11,11 +11,7 @@ import { container, singleton } from 'tsyringe'
 import { ErrorAPI } from 'shared/error/ErrorAPI'
 
 import NativeAuth, { type SessionRecord } from '../native/specs/NativeAuth'
-import {
-  createAuthError,
-  describeAuthError,
-  getAuthStatus,
-} from '../services/rest/AuthError'
+import { AuthError } from '../services/rest/AuthError'
 import { AuthRest } from '../services/rest/AuthRest'
 import { ProfileRest } from '../services/rest/ProfileRest'
 import type {
@@ -53,7 +49,7 @@ export class AuthStore {
       canRetryOpenSession: observable,
       isWorking: observable,
       isClearing: observable,
-      isBusy: computed,
+      isAuthOperationInProgress: computed,
       setWorking: action,
       setClearing: action,
       activateSession: action,
@@ -62,7 +58,7 @@ export class AuthStore {
     })
   }
 
-  get isBusy() {
+  get isAuthOperationInProgress() {
     return this.isWorking || this.isClearing
   }
 
@@ -104,7 +100,7 @@ export class AuthStore {
   }
 
   cancelOpenSession() {
-    if (!this.isBusy) {
+    if (!this.isAuthOperationInProgress) {
       this.setPendingSessionToken(null)
     }
   }
@@ -120,7 +116,7 @@ export class AuthStore {
       try {
         await this.authRest.signOut(session.sessionToken)
       } catch (error) {
-        const status = getAuthStatus(error)
+        const status = AuthError.getStatus(error)
         if (status !== HttpStatusCode.Unauthorized) {
           throw error
         }
@@ -154,9 +150,7 @@ export class AuthStore {
     await this.runAuthOperation(async () => {
       const apiOrigin = this.authRest.apiOrigin
       if (!apiOrigin) {
-        throw createAuthError({
-          message: 'Sign-in is unavailable in this build.',
-        })
+        throw new AuthError('Sign-in is unavailable in this build.')
       }
 
       this.setPendingSessionToken(null)
@@ -170,20 +164,16 @@ export class AuthStore {
     apiOrigin: string
   ): Promise<void> {
     if (typeof sessionToken !== 'string' || sessionToken.length === 0) {
-      throw createAuthError({
-        message: 'The sign-in response was invalid. Try again.',
-      })
+      throw new AuthError('The sign-in response was invalid. Try again.')
     }
 
     let accountId: string
     try {
       ;({ accountId } = await this.profileRest.getAccountProfile(sessionToken))
     } catch (error) {
-      const status = getAuthStatus(error)
+      const status = AuthError.getStatus(error)
       if (status === HttpStatusCode.Unauthorized) {
-        throw createAuthError({
-          message: 'Your sign-in expired. Sign in again.',
-        })
+        throw new AuthError('Your sign-in expired. Sign in again.')
       }
 
       if (
@@ -194,9 +184,7 @@ export class AuthStore {
         this.setPendingSessionToken(sessionToken)
       }
 
-      throw createAuthError({
-        message: "Couldn't load your account. Try again.",
-      })
+      throw new AuthError("Couldn't load your account. Try again.")
     }
 
     const record = {
@@ -210,9 +198,7 @@ export class AuthStore {
       await NativeAuth.saveSession(record)
     } catch {
       this.setPendingSessionToken(sessionToken)
-      throw createAuthError({
-        message: "Couldn't save your session. Try again.",
-      })
+      throw new AuthError("Couldn't save your session. Try again.")
     }
 
     this.activateSession(record)
@@ -222,9 +208,7 @@ export class AuthStore {
     const validAccountId =
       typeof accountId === 'string' && ACCOUNT_ID_PATTERN.test(accountId)
     if (!validAccountId || typeof sessionToken !== 'string' || !sessionToken) {
-      throw createAuthError({
-        message: 'The session is invalid. Sign in again.',
-      })
+      throw new AuthError('The session is invalid. Sign in again.')
     }
   }
 
@@ -264,7 +248,7 @@ export class AuthStore {
     operation: () => Promise<void>,
     fallback: string
   ): Promise<void> {
-    if (this.isBusy) {
+    if (this.isAuthOperationInProgress) {
       return
     }
 
@@ -279,10 +263,10 @@ export class AuthStore {
   }
 
   private reportError(error: unknown, fallback: string) {
-    const authError = describeAuthError(error, fallback)
+    const authError = AuthError.from(error, fallback)
     ErrorAPI.log(authError.message)
 
-    return createAuthError(authError)
+    return authError
   }
 
   private setWorking(isWorking: boolean) {
