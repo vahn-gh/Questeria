@@ -5,31 +5,47 @@ import { StyleSheet } from 'react-native-unistyles'
 
 import { Button } from 'shared/components/Button'
 import { Typography } from 'shared/components/Typography'
+import { CommonStyles } from 'shared/theme/commonStyles'
 
 import { useCredentialsForm } from '../hooks/useCredentialsForm'
+import { CredentialsFormMode } from '../types/Auth'
 
-type Props = {
-  isRegistration?: boolean
+interface Props {
+  mode: CredentialsFormMode
   onChangeScreen: () => void
 }
 
-export const CredentialsForm: React.FC<Props> = observer(
-  ({ isRegistration = false, onChangeScreen }) => {
-    const {
-      username,
-      setUsername,
-      password,
-      setPassword,
-      displayName,
-      setDisplayName,
-      issue,
-      isBusy,
-      canRetryOpenSession,
-      submit,
-      retry,
-      cancel,
-    } = useCredentialsForm(isRegistration)
-    const title = isRegistration ? 'Create account' : 'Sign in'
+interface FormConfig {
+  heading: string
+  submitLabel: string
+  changeScreenLabel: string
+  passwordAutoComplete: TextInputProps['autoComplete']
+  showDisplayName: boolean
+}
+
+const FORM_CONFIG_MAP: Record<CredentialsFormMode, FormConfig> = {
+  [CredentialsFormMode.SignIn]: {
+    heading: 'Sign in',
+    submitLabel: 'Sign in',
+    changeScreenLabel: 'Create an account',
+    passwordAutoComplete: 'current-password',
+    showDisplayName: false,
+  },
+  [CredentialsFormMode.Register]: {
+    heading: 'Create account',
+    submitLabel: 'Create account',
+    changeScreenLabel: 'Back to sign in',
+    passwordAutoComplete: 'new-password',
+    showDisplayName: true,
+  },
+}
+
+type FormState = ReturnType<typeof useCredentialsForm>
+
+export const CredentialsFormContainer: React.FC<Props> = observer(
+  ({ mode, onChangeScreen }) => {
+    const form = useCredentialsForm(mode)
+    const config = FORM_CONFIG_MAP[mode]
 
     return (
       <SafeAreaView style={ss.screen}>
@@ -38,72 +54,17 @@ export const CredentialsForm: React.FC<Props> = observer(
           keyboardShouldPersistTaps="handled"
         >
           <Typography type="h2" accessibilityRole="header">
-            {title}
+            {config.heading}
           </Typography>
-          {canRetryOpenSession ? (
-            <>
-              <Typography type="p1" accessibilityLiveRegion="polite">
-                {issue?.message ?? 'Finish signing in to your account.'}
-              </Typography>
-              <Button loading={isBusy} onPress={retry}>
-                Retry
-              </Button>
-              <Button disabled={isBusy} onPress={cancel}>
-                Cancel
-              </Button>
-            </>
+
+          {form.canRetryOpenSession ? (
+            <RetrySession form={form} />
           ) : (
-            <>
-              <Field
-                label="Username"
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete="username"
-                editable={!isBusy}
-                value={username}
-                onChangeText={setUsername}
-                error={issue?.field === 'username' ? issue.message : undefined}
-              />
-              <Field
-                label="Password"
-                secureTextEntry
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete={
-                  isRegistration ? 'new-password' : 'current-password'
-                }
-                editable={!isBusy}
-                value={password}
-                onChangeText={setPassword}
-                error={issue?.field === 'password' ? issue.message : undefined}
-              />
-              {isRegistration && (
-                <Field
-                  label="Display name (optional)"
-                  editable={!isBusy}
-                  value={displayName}
-                  onChangeText={setDisplayName}
-                  error={
-                    issue?.field === 'displayName' ? issue.message : undefined
-                  }
-                />
-              )}
-              {issue && !issue.field && (
-                <Typography
-                  type="p1"
-                  color="Quaternary"
-                  accessibilityLiveRegion="polite"
-                >
-                  {issue.message}
-                </Typography>
-              )}
-              <Button loading={isBusy} onPress={submit}>
-                {title}
-              </Button>
-              <Button disabled={isBusy} onPress={onChangeScreen}>
-                {isRegistration ? 'Back to sign in' : 'Create an account'}
-              </Button>
-            </>
+            <CredentialsForm
+              config={config}
+              form={form}
+              onChangeScreen={onChangeScreen}
+            />
           )}
         </ScrollView>
       </SafeAreaView>
@@ -111,44 +72,143 @@ export const CredentialsForm: React.FC<Props> = observer(
   }
 )
 
+interface FormProps {
+  config: FormConfig
+  form: FormState
+  onChangeScreen: () => void
+}
+
+const CredentialsForm: React.FC<FormProps> = ({
+  config,
+  form,
+  onChangeScreen,
+}) => {
+  const {
+    username,
+    setUsername,
+    password,
+    setPassword,
+    displayName,
+    setDisplayName,
+    authError,
+    isBusy,
+    submit,
+  } = form
+  const errors = { [authError?.field ?? 'form']: authError?.message }
+
+  return (
+    <>
+      <Field
+        label="Username"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="username"
+        editable={!isBusy}
+        value={username}
+        onChangeText={setUsername}
+        error={errors.username}
+      />
+      <Field
+        label="Password"
+        secureTextEntry
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete={config.passwordAutoComplete}
+        editable={!isBusy}
+        value={password}
+        onChangeText={setPassword}
+        error={errors.password}
+      />
+      <DisplayNameField
+        visible={config.showDisplayName}
+        editable={!isBusy}
+        value={displayName}
+        onChangeText={setDisplayName}
+        error={errors.displayName}
+      />
+      <ErrorMessage message={errors.form} type="p1" />
+      <Button loading={isBusy} onPress={submit}>
+        {config.submitLabel}
+      </Button>
+      <Button disabled={isBusy} onPress={onChangeScreen}>
+        {config.changeScreenLabel}
+      </Button>
+    </>
+  )
+}
+
+const RetrySession = ({ form }: { form: FormState }) => {
+  const { authError, isBusy, retry, cancel } = form
+
+  return (
+    <>
+      <Typography type="p1" accessibilityLiveRegion="polite">
+        {authError?.message ?? 'Finish signing in to your account.'}
+      </Typography>
+      <Button loading={isBusy} onPress={retry}>
+        Retry
+      </Button>
+      <Button disabled={isBusy} onPress={cancel}>
+        Cancel
+      </Button>
+    </>
+  )
+}
+
 type FieldProps = TextInputProps & {
   label: string
   error?: string
 }
 
-const Field: React.FC<FieldProps> = ({ label, error, ...props }) => {
+const Field: React.FC<FieldProps> = ({ label, error, ...props }) => (
+  <>
+    <Typography type="p1">{label}</Typography>
+    <TextInput accessibilityLabel={label} style={ss.input} {...props} />
+    <ErrorMessage message={error} type="p2" />
+  </>
+)
+
+type DisplayNameFieldProps = Omit<FieldProps, 'label'> & { visible: boolean }
+
+const DisplayNameField = ({ visible, ...props }: DisplayNameFieldProps) => {
+  if (!visible) {
+    return null
+  }
+
+  return <Field label="Display name (optional)" {...props} />
+}
+
+interface ErrorMessageProps {
+  message?: string
+  type: 'p1' | 'p2'
+}
+
+const ErrorMessage = ({ message, type }: ErrorMessageProps) => {
+  if (!message) {
+    return null
+  }
+
   return (
-    <>
-      <Typography type="p1">{label}</Typography>
-      <TextInput accessibilityLabel={label} style={ss.input} {...props} />
-      {error && (
-        <Typography
-          type="p2"
-          color="Quaternary"
-          accessibilityLiveRegion="polite"
-        >
-          {error}
-        </Typography>
-      )}
-    </>
+    <Typography type={type} color="Quaternary" accessibilityLiveRegion="polite">
+      {message}
+    </Typography>
   )
 }
 
 const ss = StyleSheet.create(theme => ({
-  screen: {
-    flex: 1,
-    backgroundColor: theme.colors.Tertiary,
-  },
-  content: {
-    padding: 24,
-    gap: 12,
-  },
-  input: {
-    borderColor: theme.colors.Outline,
-    borderWidth: 1,
-    borderRadius: 6,
-    padding: 12,
-    color: theme.colors.Primary,
-    fontSize: 16,
-  },
+  screen: CommonStyles.merge([
+    CommonStyles.flex1,
+    { backgroundColor: theme.colors.Tertiary },
+  ]),
+  content: CommonStyles.merge([CommonStyles.p24, CommonStyles.gap12]),
+  input: CommonStyles.merge([
+    CommonStyles.p12,
+    {
+      borderColor: theme.colors.Outline,
+      borderWidth: 1,
+      borderRadius: 6,
+      color: theme.colors.Primary,
+      fontSize: 16,
+    },
+  ]),
 }))

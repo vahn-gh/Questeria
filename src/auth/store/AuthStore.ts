@@ -12,7 +12,7 @@ import { ErrorAPI } from 'shared/error/ErrorAPI'
 
 import NativeAuth, { type SessionRecord } from '../native/specs/NativeAuth'
 import {
-  AuthError,
+  createAuthError,
   describeAuthError,
   getAuthStatus,
 } from '../services/rest/AuthError'
@@ -120,7 +120,8 @@ export class AuthStore {
       try {
         await this.authRest.signOut(session.sessionToken)
       } catch (error) {
-        if (getAuthStatus(error) !== HttpStatusCode.Unauthorized) {
+        const status = getAuthStatus(error)
+        if (status !== HttpStatusCode.Unauthorized) {
           throw error
         }
 
@@ -153,7 +154,9 @@ export class AuthStore {
     await this.runAuthOperation(async () => {
       const apiOrigin = this.authRest.apiOrigin
       if (!apiOrigin) {
-        throw new AuthError('Sign-in is unavailable in this build.')
+        throw createAuthError({
+          message: 'Sign-in is unavailable in this build.',
+        })
       }
 
       this.setPendingSessionToken(null)
@@ -167,7 +170,9 @@ export class AuthStore {
     apiOrigin: string
   ): Promise<void> {
     if (typeof sessionToken !== 'string' || sessionToken.length === 0) {
-      throw new AuthError('The sign-in response was invalid. Try again.')
+      throw createAuthError({
+        message: 'The sign-in response was invalid. Try again.',
+      })
     }
 
     let accountId: string
@@ -176,7 +181,9 @@ export class AuthStore {
     } catch (error) {
       const status = getAuthStatus(error)
       if (status === HttpStatusCode.Unauthorized) {
-        throw new AuthError('Your sign-in expired. Sign in again.')
+        throw createAuthError({
+          message: 'Your sign-in expired. Sign in again.',
+        })
       }
 
       if (
@@ -187,7 +194,9 @@ export class AuthStore {
         this.setPendingSessionToken(sessionToken)
       }
 
-      throw new AuthError("Couldn't load your account. Try again.")
+      throw createAuthError({
+        message: "Couldn't load your account. Try again.",
+      })
     }
 
     const record = {
@@ -201,20 +210,21 @@ export class AuthStore {
       await NativeAuth.saveSession(record)
     } catch {
       this.setPendingSessionToken(sessionToken)
-      throw new AuthError("Couldn't save your session. Try again.")
+      throw createAuthError({
+        message: "Couldn't save your session. Try again.",
+      })
     }
 
     this.activateSession(record)
   }
 
   private validateSessionRecord({ accountId, sessionToken }: SessionRecord) {
-    if (
-      typeof accountId !== 'string' ||
-      !ACCOUNT_ID_PATTERN.test(accountId) ||
-      typeof sessionToken !== 'string' ||
-      !sessionToken
-    ) {
-      throw new AuthError('The session is invalid. Sign in again.')
+    const validAccountId =
+      typeof accountId === 'string' && ACCOUNT_ID_PATTERN.test(accountId)
+    if (!validAccountId || typeof sessionToken !== 'string' || !sessionToken) {
+      throw createAuthError({
+        message: 'The session is invalid. Sign in again.',
+      })
     }
   }
 
@@ -269,10 +279,10 @@ export class AuthStore {
   }
 
   private reportError(error: unknown, fallback: string) {
-    const issue = describeAuthError(error, fallback)
-    ErrorAPI.log(issue.message)
+    const authError = describeAuthError(error, fallback)
+    ErrorAPI.log(authError.message)
 
-    return issue
+    return createAuthError(authError)
   }
 
   private setWorking(isWorking: boolean) {

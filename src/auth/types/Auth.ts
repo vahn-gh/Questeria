@@ -1,5 +1,10 @@
 import type { SessionRecord } from '../native/specs/NativeAuth'
 
+export enum CredentialsFormMode {
+  SignIn = 'SignIn',
+  Register = 'Register',
+}
+
 export type SignInWithPasswordInput = {
   username: string
   password: string

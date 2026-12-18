@@ -1,75 +1,88 @@
 import { useState } from 'react'
 
-import { AuthError } from '../services/rest/AuthError'
+import { describeAuthError, type AuthError } from '../services/rest/AuthError'
 import { useAuthStore } from '../store/AuthStore'
+import {
+  CredentialsFormMode,
+  type RegisterWithPasswordInput,
+} from '../types/Auth'
 import { CredentialsValidator } from '../utils/CredentialsValidator'
 
-export const useCredentialsForm = (isRegistration: boolean) => {
+function normalizeCredentials(
+  { username, password, displayName }: RegisterWithPasswordInput,
+  mode: CredentialsFormMode
+): RegisterWithPasswordInput {
+  const credentials = { username: username.trim(), password }
+  const trimmedDisplayName = displayName?.trim()
+
+  if (mode === CredentialsFormMode.Register && trimmedDisplayName) {
+    return { ...credentials, displayName: trimmedDisplayName }
+  }
+
+  return credentials
+}
+
+export const useCredentialsForm = (mode: CredentialsFormMode) => {
   const authStore = useAuthStore()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [displayName, setDisplayName] = useState('')
-  const [issue, setIssue] = useState<AuthError | null>(null)
+  const [authError, setAuthError] = useState<AuthError | null>(null)
   const { isBusy, canRetryOpenSession } = authStore
+
+  const runAuthAction = async (
+    action: () => Promise<void>,
+    fallback: string
+  ) => {
+    setAuthError(null)
+
+    try {
+      await action()
+      return true
+    } catch (error) {
+      setAuthError(describeAuthError(error, fallback))
+      return false
+    }
+  }
 
   const submit = async () => {
     if (authStore.isBusy) {
       return
     }
 
-    const credentials = {
-      username: username.trim(),
-      password,
-    }
-    const trimmedDisplayName = displayName.trim()
-    const registration = {
-      ...credentials,
-      ...(trimmedDisplayName ? { displayName: trimmedDisplayName } : {}),
-    }
-    const validationIssue = CredentialsValidator.validate(
-      registration,
-      isRegistration
+    const credentials = normalizeCredentials(
+      { username, password, displayName },
+      mode
     )
-    setIssue(validationIssue)
-    if (validationIssue !== null) {
+    const validationError = CredentialsValidator.validate(credentials, mode)
+    if (validationError !== null) {
+      setAuthError(validationError)
       return
     }
 
-    try {
-      if (isRegistration) {
-        await authStore.register(registration)
-      } else {
-        await authStore.signIn(credentials)
-      }
+    const authenticate =
+      mode === CredentialsFormMode.Register
+        ? () => authStore.register(credentials)
+        : () => authStore.signIn(credentials)
+    const signedIn = await runAuthAction(
+      authenticate,
+      "Couldn't sign in. Try again."
+    )
+
+    if (signedIn || authStore.canRetryOpenSession) {
       setPassword('')
-    } catch (error) {
-      setIssue(
-        error instanceof AuthError
-          ? error
-          : new AuthError("Couldn't sign in. Try again.")
-      )
-      if (authStore.canRetryOpenSession) {
-        setPassword('')
-      }
     }
   }
 
-  const retry = async () => {
-    setIssue(null)
-    try {
-      await authStore.retryOpenSession()
-    } catch (error) {
-      setIssue(
-        error instanceof AuthError
-          ? error
-          : new AuthError("Couldn't finish signing in. Try again.")
-      )
-    }
-  }
+  const retry = () =>
+    runAuthAction(
+      () => authStore.retryOpenSession(),
+      "Couldn't finish signing in. Try again."
+    )
 
   const cancel = () => {
     authStore.cancelOpenSession()
-    setIssue(null)
+    setAuthError(null)
   }
 
   return {
@@ -79,7 +92,7 @@ export const useCredentialsForm = (isRegistration: boolean) => {
     setPassword,
     displayName,
     setDisplayName,
-    issue,
+    authError,
     isBusy,
     canRetryOpenSession,
     submit,

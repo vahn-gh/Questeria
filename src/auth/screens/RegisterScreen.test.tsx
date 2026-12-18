@@ -4,7 +4,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer'
 import { Button } from 'shared/components/Button'
 import { Typography } from 'shared/components/Typography'
 
-import { AuthError } from '../services/rest/AuthError'
+import { createAuthError } from '../services/rest/AuthError'
 import { useAuthStore } from '../store/AuthStore'
 import { RegisterScreen } from './RegisterScreen'
 
@@ -28,6 +28,8 @@ describe('RegisterScreen', () => {
     isBusy: false,
     canRetryOpenSession: false,
     register: jest.fn(),
+    retryOpenSession: jest.fn(),
+    cancelOpenSession: jest.fn(),
   }
   const screenProps = {
     navigation: { goBack: jest.fn() },
@@ -35,7 +37,10 @@ describe('RegisterScreen', () => {
 
   beforeEach(async () => {
     store.isBusy = false
+    store.canRetryOpenSession = false
     store.register.mockReset().mockResolvedValue(undefined)
+    store.retryOpenSession.mockReset()
+    store.cancelOpenSession.mockReset()
     jest
       .mocked(useAuthStore)
       .mockReturnValue(store as unknown as ReturnType<typeof useAuthStore>)
@@ -87,7 +92,10 @@ describe('RegisterScreen', () => {
 
   it('displays the API field error for a rejected display name', async () => {
     store.register.mockRejectedValueOnce(
-      new AuthError('Enter a valid display name.', 'displayName')
+      createAuthError({
+        message: 'Enter a valid display name.',
+        field: 'displayName',
+      })
     )
     await enterCredentials('passphrase', ' Quest Keeper ')
     await submit()
@@ -100,6 +108,29 @@ describe('RegisterScreen', () => {
     expect(
       view.root.findAllByType(Typography).map(node => node.props.children)
     ).toContain('Enter a valid display name.')
+  })
+
+  it('retries opening the session without resubmitting credentials', async () => {
+    store.register.mockImplementationOnce(async () => {
+      store.canRetryOpenSession = true
+      throw createAuthError({
+        message: "Couldn't load your account. Try again.",
+      })
+    })
+    await enterCredentials('passphrase')
+    await submit()
+
+    expect(view.root.findAllByType(TextInput)).toHaveLength(0)
+    const [retry, cancel] = view.root.findAllByType(Button)
+    expect(retry.props.children).toBe('Retry')
+    expect(cancel.props.children).toBe('Cancel')
+
+    await act(async () => {
+      await retry.props.onPress()
+    })
+
+    expect(store.retryOpenSession).toHaveBeenCalledTimes(1)
+    expect(store.register).toHaveBeenCalledTimes(1)
   })
 
   it('does not submit again while a registration is in progress', async () => {

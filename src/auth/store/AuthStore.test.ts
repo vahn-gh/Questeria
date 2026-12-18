@@ -96,6 +96,17 @@ describe('AuthStore', () => {
     expect(store.canRetryOpenSession).toBe(false)
   })
 
+  it('preserves the field on an auth error from the API', async () => {
+    post.mockRejectedValueOnce(apiError(409))
+
+    await expect(store.register(credentials)).rejects.toMatchObject({
+      name: 'AuthError',
+      message: 'This username is already taken.',
+      field: 'username',
+    })
+    expect(nativeAuth.saveSession).not.toHaveBeenCalled()
+  })
+
   it('does not activate an invalid account ID', async () => {
     get.mockResolvedValueOnce({
       data: { ...profile.data, account_id: '../other' },
