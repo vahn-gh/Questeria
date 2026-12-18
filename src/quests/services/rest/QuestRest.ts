@@ -1,4 +1,3 @@
-import { HttpStatusCode, isAxiosError } from 'axios'
 import { singleton } from 'tsyringe'
 
 import { AbstractRest } from 'shared/services/AbstractRest'
@@ -29,9 +28,5 @@ export class QuestRest extends AbstractRest {
     await this.api.post('/sync/quests', {
       updates: QuestSyncAdapter.formatLocalUpdates(updates),
     })
-  }
-
-  isSyncTokenExpired(error: unknown) {
-    return isAxiosError(error) && error.response?.status === HttpStatusCode.Gone
   }
 }

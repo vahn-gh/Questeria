@@ -1,3 +1,4 @@
+import { HttpStatusCode } from 'axios'
 import { action, makeObservable, observable, reaction } from 'mobx'
 import { AppState } from 'react-native'
 import { container, singleton } from 'tsyringe'
@@ -115,7 +116,7 @@ export class QuestsSyncStore {
     try {
       await this.mergeBatchesFrom(meta?.syncToken ?? null)
     } catch (error) {
-      if (!this.questRest.isSyncTokenExpired(error)) {
+      if (ErrorAPI.parse(error).status !== HttpStatusCode.Gone) {
         throw error
       }
 

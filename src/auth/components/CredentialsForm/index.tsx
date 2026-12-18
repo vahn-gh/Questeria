@@ -1,13 +1,10 @@
 import { observer } from 'mobx-react-lite'
-import { TextInput, type TextInputProps } from 'react-native'
-import { StyleSheet } from 'react-native-unistyles'
 
 import { Button } from 'shared/components/Button'
+import { LabelInput } from 'shared/components/LabelInput'
 import { Typography } from 'shared/components/Typography'
-import { CommonStyles } from 'shared/theme/commonStyles'
 
 import { useCredentialsForm } from '../../hooks/useCredentialsForm'
-import { CredentialsFormField } from '../../services/rest/AuthError'
 import type { CredentialsFormMode } from '../../types/Auth'
 import { FORM_CONFIG_MAP } from './constants'
 
@@ -19,23 +16,16 @@ interface Props {
 export const CredentialsForm: React.FC<Props> = observer(
   ({ mode, onChangeScreen }) => {
     const {
-      username,
-      setUsername,
-      password,
-      setPassword,
-      displayName,
-      setDisplayName,
+      state,
+      setState,
+      actions,
+      validation,
       authError,
       isAuthInProgress,
       canRetryOpenSession: showSignInRetry,
-      submit,
-      retry,
-      cancel,
     } = useCredentialsForm(mode)
-    const config = FORM_CONFIG_MAP[mode]
 
-    const getErrorMessage = (field?: CredentialsFormField) =>
-      authError && authError.field === field ? authError.message : undefined
+    const config = FORM_CONFIG_MAP[mode]
 
     return (
       <>
@@ -46,49 +36,61 @@ export const CredentialsForm: React.FC<Props> = observer(
         {showSignInRetry ? (
           <>
             <Typography type="p1" accessibilityLiveRegion="polite">
-              {authError?.message ?? 'Finish signing in to your account.'}
+              Finish signing in to your account.
             </Typography>
-            <Button loading={isAuthInProgress} onPress={retry}>
+            <Button loading={isAuthInProgress} onPress={actions.retry}>
               Retry
             </Button>
-            <Button disabled={isAuthInProgress} onPress={cancel}>
+            <Button disabled={isAuthInProgress} onPress={actions.cancel}>
               Cancel
             </Button>
           </>
         ) : (
           <>
-            <Field
+            <LabelInput
               label="Username"
               autoCapitalize="none"
               autoCorrect={false}
               autoComplete="username"
-              editable={!isAuthInProgress}
-              value={username}
-              onChangeText={setUsername}
-              error={getErrorMessage(CredentialsFormField.Username)}
+              disabled={isAuthInProgress}
+              value={state.username}
+              onChange={setState.username}
+              error={
+                validation.isUsernameValid
+                  ? undefined
+                  : 'Enter a valid username.'
+              }
             />
-            <Field
+            <LabelInput
               label="Password"
               secureTextEntry
               autoCapitalize="none"
               autoCorrect={false}
               autoComplete={config.passwordAutoComplete}
-              editable={!isAuthInProgress}
-              value={password}
-              onChangeText={setPassword}
-              error={getErrorMessage(CredentialsFormField.Password)}
+              disabled={isAuthInProgress}
+              value={state.password}
+              onChange={setState.password}
+              error={
+                validation.isPasswordValid
+                  ? undefined
+                  : 'Enter a valid password.'
+              }
             />
             {config.showDisplayName && (
-              <Field
+              <LabelInput
                 label="Display name (optional)"
-                editable={!isAuthInProgress}
-                value={displayName}
-                onChangeText={setDisplayName}
-                error={getErrorMessage(CredentialsFormField.DisplayName)}
+                disabled={isAuthInProgress}
+                value={state.displayName}
+                onChange={setState.displayName}
+                error={
+                  validation.isDisplayNameValid
+                    ? undefined
+                    : 'Enter a valid display name.'
+                }
               />
             )}
-            <ErrorMessage message={getErrorMessage()} type="p1" />
-            <Button loading={isAuthInProgress} onPress={submit}>
+
+            <Button loading={isAuthInProgress} onPress={actions.submit}>
               {config.submitLabel}
             </Button>
             <Button disabled={isAuthInProgress} onPress={onChangeScreen}>
@@ -96,50 +98,17 @@ export const CredentialsForm: React.FC<Props> = observer(
             </Button>
           </>
         )}
+
+        {authError ? (
+          <Typography
+            type="p1"
+            color="Quaternary"
+            accessibilityLiveRegion="polite"
+          >
+            {authError}
+          </Typography>
+        ) : null}
       </>
     )
   }
 )
-
-type FieldProps = TextInputProps & {
-  label: string
-  error?: string
-}
-
-const Field: React.FC<FieldProps> = ({ label, error, ...props }) => (
-  <>
-    <Typography type="p1">{label}</Typography>
-    <TextInput accessibilityLabel={label} style={ss.input} {...props} />
-    <ErrorMessage message={error} type="p2" />
-  </>
-)
-
-interface ErrorMessageProps {
-  message?: string
-  type: 'p1' | 'p2'
-}
-
-const ErrorMessage = ({ message, type }: ErrorMessageProps) => {
-  if (!message) {
-    return null
-  }
-
-  return (
-    <Typography type={type} color="Quaternary" accessibilityLiveRegion="polite">
-      {message}
-    </Typography>
-  )
-}
-
-const ss = StyleSheet.create(theme => ({
-  input: CommonStyles.merge([
-    CommonStyles.p12,
-    {
-      borderColor: theme.colors.Outline,
-      borderWidth: 1,
-      borderRadius: 6,
-      color: theme.colors.Primary,
-      fontSize: 16,
-    },
-  ]),
-}))
