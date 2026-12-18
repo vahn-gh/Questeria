@@ -10,7 +10,6 @@ import { useCredentialsForm } from '../../hooks/useCredentialsForm'
 import { CredentialsFormField } from '../../services/rest/AuthError'
 import type { CredentialsFormMode } from '../../types/Auth'
 import { FORM_CONFIG_MAP } from './constants'
-import { FinishSignIn } from './FinishSignIn'
 
 interface Props {
   mode: CredentialsFormMode
@@ -27,8 +26,8 @@ export const CredentialsForm: React.FC<Props> = observer(
       displayName,
       setDisplayName,
       authError,
-      isAuthOperationInProgress,
-      canRetryOpenSession,
+      isAuthInProgress,
+      canRetryOpenSession: showSignInRetry,
       submit,
       retry,
       cancel,
@@ -43,13 +42,19 @@ export const CredentialsForm: React.FC<Props> = observer(
         <Typography type="h2" accessibilityRole="header">
           {config.heading}
         </Typography>
-        {canRetryOpenSession ? (
-          <FinishSignIn
-            message={authError?.message}
-            isAuthOperationInProgress={isAuthOperationInProgress}
-            onRetry={retry}
-            onCancel={cancel}
-          />
+
+        {showSignInRetry ? (
+          <>
+            <Typography type="p1" accessibilityLiveRegion="polite">
+              {authError?.message ?? 'Finish signing in to your account.'}
+            </Typography>
+            <Button loading={isAuthInProgress} onPress={retry}>
+              Retry
+            </Button>
+            <Button disabled={isAuthInProgress} onPress={cancel}>
+              Cancel
+            </Button>
+          </>
         ) : (
           <>
             <Field
@@ -57,7 +62,7 @@ export const CredentialsForm: React.FC<Props> = observer(
               autoCapitalize="none"
               autoCorrect={false}
               autoComplete="username"
-              editable={!isAuthOperationInProgress}
+              editable={!isAuthInProgress}
               value={username}
               onChangeText={setUsername}
               error={getErrorMessage(CredentialsFormField.Username)}
@@ -68,7 +73,7 @@ export const CredentialsForm: React.FC<Props> = observer(
               autoCapitalize="none"
               autoCorrect={false}
               autoComplete={config.passwordAutoComplete}
-              editable={!isAuthOperationInProgress}
+              editable={!isAuthInProgress}
               value={password}
               onChangeText={setPassword}
               error={getErrorMessage(CredentialsFormField.Password)}
@@ -76,20 +81,17 @@ export const CredentialsForm: React.FC<Props> = observer(
             {config.showDisplayName && (
               <Field
                 label="Display name (optional)"
-                editable={!isAuthOperationInProgress}
+                editable={!isAuthInProgress}
                 value={displayName}
                 onChangeText={setDisplayName}
                 error={getErrorMessage(CredentialsFormField.DisplayName)}
               />
             )}
             <ErrorMessage message={getErrorMessage()} type="p1" />
-            <Button loading={isAuthOperationInProgress} onPress={submit}>
+            <Button loading={isAuthInProgress} onPress={submit}>
               {config.submitLabel}
             </Button>
-            <Button
-              disabled={isAuthOperationInProgress}
-              onPress={onChangeScreen}
-            >
+            <Button disabled={isAuthInProgress} onPress={onChangeScreen}>
               {config.changeScreenLabel}
             </Button>
           </>

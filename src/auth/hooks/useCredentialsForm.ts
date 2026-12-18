@@ -28,7 +28,7 @@ export const useCredentialsForm = (mode: CredentialsFormMode) => {
   const [password, setPassword] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [authError, setAuthError] = useState<AuthError | null>(null)
-  const { isAuthOperationInProgress, canRetryOpenSession } = authStore
+  const { isAuthInProgress, canRetryOpenSession } = authStore
 
   const runAuthAction = async (
     action: () => Promise<void>,
@@ -46,7 +46,7 @@ export const useCredentialsForm = (mode: CredentialsFormMode) => {
   }
 
   const submit = async () => {
-    if (authStore.isAuthOperationInProgress) {
+    if (authStore.isAuthInProgress) {
       return
     }
 
@@ -93,7 +93,7 @@ export const useCredentialsForm = (mode: CredentialsFormMode) => {
     displayName,
     setDisplayName,
     authError,
-    isAuthOperationInProgress,
+    isAuthInProgress,
     canRetryOpenSession,
     submit,
     retry,

@@ -49,7 +49,7 @@ export class AuthStore {
       canRetryOpenSession: observable,
       isWorking: observable,
       isClearing: observable,
-      isAuthOperationInProgress: computed,
+      isAuthInProgress: computed,
       setWorking: action,
       setClearing: action,
       activateSession: action,
@@ -58,7 +58,7 @@ export class AuthStore {
     })
   }
 
-  get isAuthOperationInProgress() {
+  get isAuthInProgress() {
     return this.isWorking || this.isClearing
   }
 
@@ -100,7 +100,7 @@ export class AuthStore {
   }
 
   cancelOpenSession() {
-    if (!this.isAuthOperationInProgress) {
+    if (!this.isAuthInProgress) {
       this.setPendingSessionToken(null)
     }
   }
@@ -248,7 +248,7 @@ export class AuthStore {
     operation: () => Promise<void>,
     fallback: string
   ): Promise<void> {
-    if (this.isAuthOperationInProgress) {
+    if (this.isAuthInProgress) {
       return
     }
 
