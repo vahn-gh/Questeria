@@ -1,0 +1,6 @@
+export const MIN_USERNAME_LENGTH = 1
+export const MAX_USERNAME_LENGTH = 64
+export const MIN_PASSWORD_LENGTH = 8
+export const MAX_PASSWORD_LENGTH = 1024
+export const MIN_DISPLAY_NAME_LENGTH = 2
+export const MAX_DISPLAY_NAME_LENGTH = 32
