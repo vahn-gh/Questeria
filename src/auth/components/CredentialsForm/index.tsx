@@ -25,12 +25,12 @@ export const CredentialsForm: React.FC<Props> = observer(
       canRetryOpenSession: showSignInRetry,
     } = useCredentialsForm(mode)
 
-    const config = FORM_CONFIG_MAP[mode]
+    const formConfig = FORM_CONFIG_MAP[mode]
 
     return (
       <>
         <Typography type="h2" accessibilityRole="header">
-          {config.heading}
+          {formConfig.heading}
         </Typography>
 
         {showSignInRetry ? (
@@ -66,7 +66,7 @@ export const CredentialsForm: React.FC<Props> = observer(
               secureTextEntry
               autoCapitalize="none"
               autoCorrect={false}
-              autoComplete={config.passwordAutoComplete}
+              autoComplete={formConfig.passwordAutoComplete}
               disabled={isAuthInProgress}
               value={state.password}
               onChange={setState.password}
@@ -76,7 +76,7 @@ export const CredentialsForm: React.FC<Props> = observer(
                   : 'Enter a valid password.'
               }
             />
-            {config.showDisplayName && (
+            {formConfig.showDisplayName && (
               <LabelInput
                 label="Display name (optional)"
                 disabled={isAuthInProgress}
@@ -91,10 +91,10 @@ export const CredentialsForm: React.FC<Props> = observer(
             )}
 
             <Button loading={isAuthInProgress} onPress={actions.submit}>
-              {config.submitLabel}
+              {formConfig.submitLabel}
             </Button>
             <Button disabled={isAuthInProgress} onPress={onChangeScreen}>
-              {config.changeScreenLabel}
+              {formConfig.changeScreenLabel}
             </Button>
           </>
         )}

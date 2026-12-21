@@ -1,4 +1,3 @@
-import { HttpStatusCode } from 'axios'
 import {
   action,
   computed,
@@ -10,47 +9,53 @@ import { container, singleton } from 'tsyringe'
 
 import { ErrorAPI } from 'shared/error/ErrorAPI'
 
-import NativeAuth, { type SessionRecord } from '../native/specs/NativeAuth'
+import type { SessionRecord } from '../native/specs/NativeAuth'
+import {
+  AuthSessionService,
+  SessionError,
+} from '../services/AuthSessionService'
 import { AuthRest } from '../services/rest/AuthRest'
-import { ProfileRest } from '../services/rest/ProfileRest'
 import type {
   ActiveAccountSession,
   RegisterWithPasswordInput,
   SignInWithPasswordInput,
 } from '../types/Auth'
-
-const ACCOUNT_ID_PATTERN =
-  /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
+import {
+  AuthSessionFactory,
+  type SessionInput,
+  SessionInputType,
+} from '../utils/AuthSessionFactory'
 
 @singleton()
 export class AuthStore {
   session: ActiveAccountSession | null = null
-  canRetryOpenSession = false
-  private isWorking = false
-  private isClearing = false
+  private isSessionOperationInProgress = false
+  private isSessionCleanupInProgress = false
   private sessionAbort: AbortController | null = null
   private pendingSessionToken: string | null = null
   private authRest = container.resolve(AuthRest)
-  private profileRest = container.resolve(ProfileRest)
+  private authSessionService = container.resolve(AuthSessionService)
 
   constructor() {
     makeObservable<
       this,
-      | 'isWorking'
-      | 'isClearing'
-      | 'setWorking'
-      | 'setClearing'
+      | 'isSessionOperationInProgress'
+      | 'isSessionCleanupInProgress'
+      | 'pendingSessionToken'
+      | 'setSessionOperationInProgress'
+      | 'setSessionCleanupInProgress'
       | 'activateSession'
       | 'deactivateSession'
       | 'setPendingSessionToken'
     >(this, {
       session: observableRef,
-      canRetryOpenSession: observable,
-      isWorking: observable,
-      isClearing: observable,
+      isSessionOperationInProgress: observable,
+      isSessionCleanupInProgress: observable,
+      pendingSessionToken: observable,
+      canRetryOpenSession: computed,
       isAuthInProgress: computed,
-      setWorking: action,
-      setClearing: action,
+      setSessionOperationInProgress: action,
+      setSessionCleanupInProgress: action,
       activateSession: action,
       deactivateSession: action,
       setPendingSessionToken: action,
@@ -58,37 +63,61 @@ export class AuthStore {
   }
 
   get isAuthInProgress() {
-    return this.isWorking || this.isClearing
+    return this.isSessionOperationInProgress || this.isSessionCleanupInProgress
   }
 
-  /** @throws {ParsedError} */
+  get canRetryOpenSession() {
+    return this.pendingSessionToken !== null
+  }
+
+  /**
+   * TODO: If this method is used, let errors propagate to the caller instead of parsing them in the store.
+   * @throws {ParsedError}
+   */
   async restoreSession(): Promise<void> {
-    if (this.session !== null) {
+    if (this.session !== null || this.isAuthInProgress) {
       return
     }
 
-    await this.runAuthOperation(async () => {
-      const record = await NativeAuth.loadSession()
-      if (record !== null && record.apiOrigin === this.authRest.apiOrigin) {
-        this.validateSessionRecord(record)
+    this.setSessionOperationInProgress(true)
+
+    try {
+      const record = await this.authSessionService.restoreSession()
+
+      if (record !== null) {
         this.activateSession(record)
       }
-    }, "Couldn't restore the saved session. Try again.")
+    } catch (error) {
+      throw ErrorAPI.parse(error, {
+        fallbackMessage:
+          error instanceof SessionError
+            ? error.message
+            : "Couldn't restore the saved session. Try again.",
+      })
+    } finally {
+      this.setSessionOperationInProgress(false)
+    }
   }
 
   /** @throws {ParsedError} */
   async register(registration: RegisterWithPasswordInput): Promise<void> {
-    await this.startSession(() => this.authRest.register(registration))
+    await this.startSession({
+      type: SessionInputType.Registration,
+      registration,
+    })
   }
 
   /** @throws {ParsedError} */
   async signIn(credentials: SignInWithPasswordInput): Promise<void> {
-    await this.startSession(() => this.authRest.signIn(credentials))
+    await this.startSession({ type: SessionInputType.Credentials, credentials })
   }
 
   /** @throws {ParsedError} */
   async openSession(sessionToken: string): Promise<void> {
-    await this.startSession(() => sessionToken)
+    await this.startSession({
+      type: SessionInputType.SessionToken,
+      sessionToken,
+    })
   }
 
   /** @throws {ParsedError} */
@@ -104,110 +133,88 @@ export class AuthStore {
     }
   }
 
-  /** @throws {ParsedError} */
+  /**
+   * TODO: If this method is used, let errors propagate to the caller instead of parsing them in the store.
+   * @throws {ParsedError}
+   */
   async signOut(): Promise<void> {
     const session = this.session
-    if (session === null) {
+    if (session === null || this.isAuthInProgress) {
       return
     }
 
-    await this.runAuthOperation(async () => {
-      try {
-        await this.authRest.signOut(session.sessionToken)
-      } catch (error) {
-        const { status } = ErrorAPI.parse(error)
-        if (status !== HttpStatusCode.Unauthorized) {
-          throw error
-        }
-
-        ErrorAPI.log('The session was already inactive.')
-      }
-
+    this.setSessionOperationInProgress(true)
+    try {
+      await this.authSessionService.revokeSession(session.sessionToken)
       await this.clearSession(session)
-    }, "Couldn't sign out. Try again.")
+    } catch (error) {
+      throw ErrorAPI.parse(error, {
+        fallbackMessage: "Couldn't sign out. Try again.",
+      })
+    } finally {
+      this.setSessionOperationInProgress(false)
+    }
   }
 
-  /** @throws {ParsedError} */
+  /**
+   * TODO: If this method is used, let errors propagate to the caller instead of parsing them in the store.
+   * @throws {ParsedError}
+   */
   async expireSession(session: ActiveAccountSession): Promise<void> {
     try {
       await this.clearSession(session)
     } catch (error) {
-      throw this.reportError(
-        error,
-        "Couldn't clear the saved session. Try again."
-      )
+      throw ErrorAPI.parse(error, {
+        fallbackMessage: "Couldn't clear the saved session. Try again.",
+      })
     }
   }
 
-  private async startSession(
-    requestSessionToken: () => Promise<string> | string
-  ): Promise<void> {
-    if (this.session !== null) {
+  // TODO: Let errors propagate to the caller instead of parsing them in the store.
+  private async startSession(input: SessionInput): Promise<void> {
+    if (this.session !== null || this.isAuthInProgress) {
       return
     }
 
-    await this.runAuthOperation(async () => {
+    this.setSessionOperationInProgress(true)
+
+    try {
       const apiOrigin = this.authRest.apiOrigin
+
       if (!apiOrigin) {
-        throw ErrorAPI.parse('Sign-in is unavailable in this build.')
+        throw new SessionError('Sign-in is unavailable in this build.')
       }
 
       this.setPendingSessionToken(null)
-      const sessionToken = await requestSessionToken()
-      await this.loadAndSaveSession(sessionToken, apiOrigin)
-    }, "Couldn't sign in. Try again.")
-  }
 
-  private async loadAndSaveSession(
-    sessionToken: string,
-    apiOrigin: string
-  ): Promise<void> {
-    if (typeof sessionToken !== 'string' || sessionToken.length === 0) {
-      throw ErrorAPI.parse('The sign-in response was invalid. Try again.')
-    }
+      const sessionToken = await new AuthSessionFactory(
+        input,
+        this.authRest
+      ).create()
 
-    let accountId: string
-    try {
-      ;({ accountId } = await this.profileRest.getAccountProfile(sessionToken))
+      try {
+        const record = await this.authSessionService.saveSession(
+          sessionToken,
+          apiOrigin
+        )
+
+        this.activateSession(record)
+      } catch (error) {
+        if (error instanceof SessionError && error.canRetry) {
+          this.setPendingSessionToken(sessionToken)
+        }
+
+        throw error
+      }
     } catch (error) {
-      const { status } = ErrorAPI.parse(error)
-      if (status === HttpStatusCode.Unauthorized) {
-        throw ErrorAPI.parse('Your sign-in expired. Sign in again.')
-      }
-
-      if (
-        status === undefined ||
-        status === HttpStatusCode.TooManyRequests ||
-        status >= 500
-      ) {
-        this.setPendingSessionToken(sessionToken)
-      }
-
-      throw ErrorAPI.parse("Couldn't load your account. Try again.")
-    }
-
-    const record = {
-      accountId,
-      sessionToken,
-      apiOrigin,
-    }
-    this.validateSessionRecord(record)
-
-    try {
-      await NativeAuth.saveSession(record)
-    } catch {
-      this.setPendingSessionToken(sessionToken)
-      throw ErrorAPI.parse("Couldn't save your session. Try again.")
-    }
-
-    this.activateSession(record)
-  }
-
-  private validateSessionRecord({ accountId, sessionToken }: SessionRecord) {
-    const validAccountId =
-      typeof accountId === 'string' && ACCOUNT_ID_PATTERN.test(accountId)
-    if (!validAccountId || typeof sessionToken !== 'string' || !sessionToken) {
-      throw ErrorAPI.parse('The session is invalid. Sign in again.')
+      throw ErrorAPI.parse(error, {
+        fallbackMessage:
+          error instanceof SessionError
+            ? error.message
+            : "Couldn't sign in. Try again.",
+      })
+    } finally {
+      this.setSessionOperationInProgress(false)
     }
   }
 
@@ -225,7 +232,6 @@ export class AuthStore {
 
   private setPendingSessionToken(token: string | null) {
     this.pendingSessionToken = token
-    this.canRetryOpenSession = token !== null
   }
 
   private async clearSession(session: ActiveAccountSession): Promise<void> {
@@ -233,47 +239,22 @@ export class AuthStore {
       return
     }
 
-    this.setClearing(true)
+    this.setSessionCleanupInProgress(true)
     this.deactivateSession()
 
     try {
-      await NativeAuth.clearSession()
+      await this.authSessionService.clearSession()
     } finally {
-      this.setClearing(false)
+      this.setSessionCleanupInProgress(false)
     }
   }
 
-  private async runAuthOperation(
-    operation: () => Promise<void>,
-    fallback: string
-  ): Promise<void> {
-    if (this.isAuthInProgress) {
-      return
-    }
-
-    this.setWorking(true)
-    try {
-      await operation()
-    } catch (error) {
-      throw this.reportError(error, fallback)
-    } finally {
-      this.setWorking(false)
-    }
+  private setSessionOperationInProgress(inProgress: boolean) {
+    this.isSessionOperationInProgress = inProgress
   }
 
-  private reportError(error: unknown, fallbackMessage: string) {
-    const parsedError = ErrorAPI.parse(error, { fallbackMessage })
-    ErrorAPI.log(parsedError)
-
-    return parsedError
-  }
-
-  private setWorking(isWorking: boolean) {
-    this.isWorking = isWorking
-  }
-
-  private setClearing(isClearing: boolean) {
-    this.isClearing = isClearing
+  private setSessionCleanupInProgress(inProgress: boolean) {
+    this.isSessionCleanupInProgress = inProgress
   }
 }
 

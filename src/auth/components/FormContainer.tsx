@@ -22,7 +22,9 @@ export const FormContainer: React.FC<Props> = ({ children }) => (
 const ss = StyleSheet.create(theme => ({
   screen: CommonStyles.merge([
     CommonStyles.flex1,
-    { backgroundColor: theme.colors.Tertiary },
+    {
+      backgroundColor: theme.colors.Tertiary,
+    },
   ]),
   content: CommonStyles.merge([CommonStyles.p24, CommonStyles.gap12]),
 }))

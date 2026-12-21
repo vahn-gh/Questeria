@@ -48,7 +48,8 @@ export const LabelInput = ({
         onChangeText={onChange ?? onChangeText}
         style={ss.input}
       />
-      {onClear && value && !disabled && !readOnly ? (
+
+      {onClear && value && !disabled && !readOnly && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={label ? `Clear ${label}` : 'Clear input'}
@@ -57,14 +58,14 @@ export const LabelInput = ({
         >
           <Typography type="p2">Clear</Typography>
         </Pressable>
-      ) : null}
+      )}
     </View>
 
-    {error ? (
+    {error && (
       <Typography type="p2" color="Quaternary" accessibilityLiveRegion="polite">
         {error}
       </Typography>
-    ) : null}
+    )}
   </View>
 )
 

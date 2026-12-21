@@ -87,6 +87,8 @@ export class ErrorAPI {
     if (isAxiosError(error)) {
       const body: unknown = error.response?.data
       const serverError = isServerErrorValid(body) ? body : undefined
+      // TODO: Have the backend return stable error slugs and map them to messages instead of matching detail text.
+      // TODO: Have the backend return stable error slugs and map them to messages instead of matching detail text.
       const detail =
         typeof body === 'object' && body !== null && 'detail' in body
           ? body.detail

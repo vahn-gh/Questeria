@@ -6,10 +6,10 @@ import type {
   RegisterWithPasswordInput,
   SignInWithPasswordInput,
 } from '../../types/Auth'
-
-type IssuedSessionTokenResponse = {
-  access_token: string
-}
+import {
+  AuthAdapter,
+  type IssuedSessionTokenResponse,
+} from '../adapters/AuthAdapter'
 
 @singleton()
 export class AuthRest extends AbstractRest {
@@ -18,21 +18,13 @@ export class AuthRest extends AbstractRest {
   }
 
   /** @throws {Error} */
-  async register({
-    username,
-    password,
-    displayName,
-  }: RegisterWithPasswordInput): Promise<string> {
+  async register(registration: RegisterWithPasswordInput): Promise<string> {
     const { data } = await this.api.post<IssuedSessionTokenResponse>(
       '/auth/register',
-      {
-        username,
-        password,
-        display_name: displayName,
-      }
+      AuthAdapter.formatRegistration(registration)
     )
 
-    return data.access_token
+    return AuthAdapter.readSessionToken(data)
   }
 
   /** @throws {Error} */
@@ -42,7 +34,7 @@ export class AuthRest extends AbstractRest {
       credentials
     )
 
-    return data.access_token
+    return AuthAdapter.readSessionToken(data)
   }
 
   /** @throws {Error} */
