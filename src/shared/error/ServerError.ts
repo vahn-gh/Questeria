@@ -1,6 +1,7 @@
 export enum ServerError {
   Network = 'Network',
   Timeout = 'Timeout',
+  SessionExpired = 'SessionExpired',
   Server = 'Server',
   Unknown = 'Unknown',
 }

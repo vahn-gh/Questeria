@@ -1,5 +1,3 @@
-import type { SessionRecord } from '../native/specs/NativeAuth'
-
 export enum CredentialsFormMode {
   SignIn = 'SignIn',
   Register = 'Register',
@@ -18,8 +16,4 @@ export type SignedInAccountProfile = {
   accountId: string
   username: string | null
   displayName: string | null
-}
-
-export type ActiveAccountSession = Readonly<SessionRecord> & {
-  readonly signal: AbortSignal
 }

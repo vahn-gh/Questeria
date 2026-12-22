@@ -1,3 +1,4 @@
+import { ServerError } from 'shared/error/ServerError'
 import { Api } from 'shared/services/AbstractRest'
 
 import NativeAuth from '../native/specs/NativeAuth'
@@ -17,13 +18,32 @@ jest.mock('../native/specs/NativeAuth', () => ({
 }))
 
 const accountId = '8d8030ef-52d3-4f13-89a8-850b3276be40'
-const sessionToken = 'test-session-token'
+const accessToken = 'test-access-token'
+const refreshToken = 'test-refresh-token'
+const tokens = { accessToken, refreshToken }
 const apiOrigin = 'https://example.test'
-const record = { accountId, sessionToken, apiOrigin }
+const record = { accountId, ...tokens, apiOrigin }
+const unauthorized = { isAxiosError: true, response: { status: 401 } }
+const unavailable = { isAxiosError: true, response: { status: 503 } }
+const storageFailure = Object.assign(new Error('Could not save the session.'), {
+  code: 'SESSION_STORAGE',
+})
+const renewed = { data: { access_token: 'renewed' } }
 
 describe('AuthStore', () => {
   const previousOrigin = Api.defaults.baseURL
   let store: AuthStore
+
+  async function restoreSession() {
+    jest.mocked(NativeAuth.loadSession).mockResolvedValue(record)
+    await store.restoreSession()
+
+    if (!store.session) {
+      throw new Error('Expected the saved session to be restored')
+    }
+
+    return store.session
+  }
 
   beforeEach(() => {
     Api.defaults.baseURL = apiOrigin
@@ -40,11 +60,11 @@ describe('AuthStore', () => {
 
   it('retries opening a session without submitting registration again', async () => {
     const post = jest.spyOn(Api, 'post').mockResolvedValue({
-      data: { access_token: sessionToken },
+      data: { access_token: accessToken, refresh_token: refreshToken },
     })
     const get = jest
       .spyOn(Api, 'get')
-      .mockRejectedValueOnce({ isAxiosError: true, response: { status: 503 } })
+      .mockRejectedValueOnce(unavailable)
       .mockResolvedValue({
         data: {
           account_id: accountId,
@@ -59,9 +79,7 @@ describe('AuthStore', () => {
         password: 'test-password',
         displayName: 'Hunter',
       })
-    ).rejects.toMatchObject({
-      message: "Couldn't load your account. Try again.",
-    })
+    ).rejects.toBe(unavailable)
     expect(post).toHaveBeenCalledWith('/auth/register', {
       username: 'hunter',
       password: 'test-password',
@@ -84,11 +102,9 @@ describe('AuthStore', () => {
     jest.spyOn(Api, 'get').mockResolvedValue({
       data: { account_id: accountId, username: null, display_name: null },
     })
-    jest.mocked(NativeAuth.saveSession).mockRejectedValueOnce(new Error())
+    jest.mocked(NativeAuth.saveSession).mockRejectedValueOnce(storageFailure)
 
-    await expect(store.openSession(sessionToken)).rejects.toMatchObject({
-      message: "Couldn't save your session. Try again.",
-    })
+    await expect(store.openSession(tokens)).rejects.toBe(storageFailure)
     expect(store.session).toBeNull()
     expect(store.canRetryOpenSession).toBe(true)
 
@@ -98,15 +114,48 @@ describe('AuthStore', () => {
     expect(store.canRetryOpenSession).toBe(false)
   })
 
-  it('does not retry or save an expired session token', async () => {
-    jest.spyOn(Api, 'get').mockRejectedValue({
-      isAxiosError: true,
-      response: { status: 401 },
-    })
+  it('keeps the renewed pair when the profile lookup needs a later retry', async () => {
+    const post = jest.spyOn(Api, 'post').mockResolvedValue(renewed)
+    const get = jest
+      .spyOn(Api, 'get')
+      .mockRejectedValueOnce(unauthorized)
+      .mockRejectedValueOnce(unavailable)
+      .mockResolvedValue({ data: { account_id: accountId } })
 
-    await expect(store.openSession(sessionToken)).rejects.toMatchObject({
-      message: 'Your sign-in expired. Sign in again.',
-    })
+    await expect(store.openSession(tokens)).rejects.toBe(unavailable)
+    expect(store.canRetryOpenSession).toBe(true)
+    expect(NativeAuth.saveSession).not.toHaveBeenCalled()
+
+    await store.retryOpenSession()
+
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(get).toHaveBeenLastCalledWith(
+      '/me',
+      expect.objectContaining({
+        headers: { Authorization: 'Bearer renewed' },
+      })
+    )
+    expect(store.session).toMatchObject({ ...record, accessToken: 'renewed' })
+  })
+
+  it('does not offer a retry for an invalid token pair', async () => {
+    const get = jest.spyOn(Api, 'get')
+
+    await expect(
+      store.openSession({ accessToken, refreshToken: '' })
+    ).rejects.toThrow('The sign-in response was invalid. Try again.')
+
+    expect(get).not.toHaveBeenCalled()
+    expect(store.canRetryOpenSession).toBe(false)
+  })
+
+  it('does not retry or save a rejected sign-in', async () => {
+    jest.spyOn(Api, 'get').mockRejectedValue(unauthorized)
+    jest.spyOn(Api, 'post').mockRejectedValue(unauthorized)
+
+    await expect(store.openSession(tokens)).rejects.toThrow(
+      'Your sign-in expired. Sign in again.'
+    )
 
     expect(store.session).toBeNull()
     expect(store.canRetryOpenSession).toBe(false)
@@ -124,29 +173,252 @@ describe('AuthStore', () => {
     expect(store.session).toBeNull()
   })
 
-  it('keeps the session on sign-out failure and clears it when the API returns 401', async () => {
-    jest.mocked(NativeAuth.loadSession).mockResolvedValue(record)
+  it('does not send a protected request without an active session', async () => {
+    const request = jest.fn()
+
+    await expect(store.requestWithSession(request)).rejects.toThrow(
+      'This session is no longer active.'
+    )
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  it('shares one renewal and waits for persistence before retrying', async () => {
+    const post = jest.spyOn(Api, 'post').mockResolvedValue(renewed)
+    const session = await restoreSession()
+    const saving = Promise.withResolvers<void>()
+    const saved = Promise.withResolvers<void>()
+    jest.mocked(NativeAuth.saveSession).mockImplementationOnce(() => {
+      saving.resolve()
+
+      return saved.promise
+    })
+    const request = jest
+      .fn()
+      .mockRejectedValueOnce(unauthorized)
+      .mockRejectedValueOnce(unauthorized)
+      .mockResolvedValue('ok')
+
+    const first = store.requestWithSession(request)
+    const second = store.requestWithSession(request)
+    await saving.promise
+
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(post).toHaveBeenCalledWith(
+      '/auth/refresh',
+      { refresh_token: refreshToken },
+      { signal: session.signal }
+    )
+    expect(NativeAuth.saveSession).toHaveBeenCalledWith({
+      ...record,
+      accessToken: 'renewed',
+    })
+    expect(store.session).toBe(session)
+    expect(request).toHaveBeenCalledTimes(2)
+    saved.resolve()
+
+    await expect(Promise.all([first, second])).resolves.toEqual(['ok', 'ok'])
+    expect(request.mock.calls).toEqual([
+      [accessToken, session.signal],
+      [accessToken, session.signal],
+      ['renewed', session.signal],
+      ['renewed', session.signal],
+    ])
+    expect(store.session).toBe(session)
+    expect(session.accessToken).toBe('renewed')
+    expect(session.signal.aborted).toBe(false)
+  })
+
+  it('uses the saved token for a late 401 without renewing again', async () => {
+    const session = await restoreSession()
+    const post = jest.spyOn(Api, 'post').mockResolvedValue(renewed)
+    const late = Promise.withResolvers<string>()
+    const request = jest
+      .fn()
+      .mockReturnValueOnce(late.promise)
+      .mockRejectedValueOnce(unauthorized)
+      .mockResolvedValue('ok')
+    const first = store.requestWithSession(request)
+
+    await store.requestWithSession(request)
+    late.reject(unauthorized)
+    await expect(first).resolves.toBe('ok')
+
+    expect(request).toHaveBeenLastCalledWith('renewed', session.signal)
+    expect(post).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([undefined, 429, 503])(
+    'allows a later renewal after a transient failure (%s)',
+    async status => {
+      const session = await restoreSession()
+      const failure = {
+        isAxiosError: true,
+        response: status ? { status } : undefined,
+      }
+      const post = jest
+        .spyOn(Api, 'post')
+        .mockRejectedValueOnce(failure)
+        .mockResolvedValue(renewed)
+      const request = jest
+        .fn()
+        .mockRejectedValueOnce(unauthorized)
+        .mockRejectedValueOnce(unauthorized)
+        .mockResolvedValue('ok')
+
+      await expect(store.requestWithSession(request)).rejects.toBe(failure)
+      expect(store.session).toBe(session)
+      expect(session.signal.aborted).toBe(false)
+      expect(NativeAuth.clearSession).not.toHaveBeenCalled()
+      await expect(store.requestWithSession(request)).resolves.toBe('ok')
+      expect(post).toHaveBeenCalledTimes(2)
+    }
+  )
+
+  it('rejects a malformed renewal before saving or retrying', async () => {
+    const session = await restoreSession()
+    jest.spyOn(Api, 'post').mockResolvedValue({ data: { access_token: '' } })
+    const request = jest.fn().mockRejectedValue(unauthorized)
+
+    await expect(store.requestWithSession(request)).rejects.toThrow(
+      'The sign-in response was invalid. Try again.'
+    )
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(NativeAuth.saveSession).not.toHaveBeenCalled()
+    expect(store.session).toBe(session)
+  })
+
+  it('does not activate or use a token that failed to save', async () => {
+    const session = await restoreSession()
+    jest.spyOn(Api, 'post').mockResolvedValue(renewed)
+    jest.mocked(NativeAuth.saveSession).mockRejectedValueOnce(storageFailure)
+    const request = jest.fn().mockRejectedValue(unauthorized)
+
+    await expect(store.requestWithSession(request)).rejects.toBe(storageFailure)
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(store.session).toBe(session)
+    expect(session.accessToken).toBe(accessToken)
+    expect(session.signal.aborted).toBe(false)
+  })
+
+  it('clears the same session when renewed sign-out returns 204', async () => {
+    const session = await restoreSession()
     const post = jest
       .spyOn(Api, 'post')
-      .mockRejectedValueOnce({ isAxiosError: true, response: { status: 503 } })
-      .mockRejectedValueOnce({ isAxiosError: true, response: { status: 401 } })
-    await store.restoreSession()
-    const signal = store.session?.signal
-
-    await expect(store.signOut()).rejects.toMatchObject({
-      message: "Couldn't sign out. Try again.",
-    })
-    expect(store.session).toMatchObject(record)
-    expect(signal?.aborted).toBe(false)
-    expect(NativeAuth.clearSession).not.toHaveBeenCalled()
+      .mockRejectedValueOnce(unauthorized)
+      .mockResolvedValueOnce(renewed)
+      .mockResolvedValueOnce({ status: 204 })
 
     await store.signOut()
 
     expect(post).toHaveBeenLastCalledWith('/auth/sign-out', undefined, {
-      headers: { Authorization: `Bearer ${sessionToken}` },
+      headers: { Authorization: 'Bearer renewed' },
+      signal: session.signal,
     })
     expect(store.session).toBeNull()
-    expect(signal?.aborted).toBe(true)
+    expect(session.signal.aborted).toBe(true)
     expect(NativeAuth.clearSession).toHaveBeenCalledTimes(1)
   })
+
+  it('reports a storage failure after revocation without exposing the native error', async () => {
+    await restoreSession()
+    jest.spyOn(Api, 'post').mockResolvedValue({ status: 204 })
+    jest.mocked(NativeAuth.clearSession).mockRejectedValueOnce(storageFailure)
+
+    await expect(store.signOut()).rejects.toEqual({
+      isParsedError: true,
+      message: "Couldn't clear the saved session. Try again.",
+    })
+    expect(store.session).toBeNull()
+  })
+
+  it('does not confirm sign-out on a second 401, server failure or unexpected success', async () => {
+    const session = await restoreSession()
+    const post = jest
+      .spyOn(Api, 'post')
+      .mockRejectedValueOnce(unauthorized)
+      .mockResolvedValueOnce(renewed)
+      .mockRejectedValueOnce(unauthorized)
+      .mockRejectedValueOnce({ isAxiosError: true, response: { status: 503 } })
+      .mockResolvedValueOnce({ status: 200 })
+
+    await expect(store.signOut()).rejects.toMatchObject({ status: 401 })
+    expect(post).toHaveBeenCalledTimes(3)
+    await expect(store.signOut()).rejects.toMatchObject({ status: 503 })
+    await expect(store.signOut()).rejects.toMatchObject({
+      message: "Couldn't sign out. Try again.",
+    })
+    expect(store.session?.accessToken).toBe('renewed')
+    expect(session.signal.aborted).toBe(false)
+    expect(NativeAuth.clearSession).not.toHaveBeenCalled()
+  })
+
+  it('reports expiration instead of confirming sign-out when refresh is rejected', async () => {
+    const session = await restoreSession()
+    const post = jest.spyOn(Api, 'post').mockRejectedValue(unauthorized)
+
+    await expect(store.signOut()).rejects.toMatchObject({
+      isParsedError: true,
+      name: ServerError.SessionExpired,
+      status: 401,
+      message: 'Your sign-in expired. Sign in again.',
+    })
+
+    expect(post).toHaveBeenCalledTimes(2)
+    expect(store.session).toBeNull()
+    expect(session.signal.aborted).toBe(true)
+    expect(NativeAuth.clearSession).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not retry a stale request under a later sign-in', async () => {
+    await restoreSession()
+    const post = jest.spyOn(Api, 'post').mockResolvedValue({ status: 204 })
+    const late = Promise.withResolvers<string>()
+    const request = jest.fn().mockReturnValue(late.promise)
+    const result = store.requestWithSession(request)
+
+    await store.signOut()
+    const next = await restoreSession()
+    late.reject(unauthorized)
+
+    await expect(result).rejects.toThrow('This session is no longer active.')
+    expect(store.session).toBe(next)
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(post).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['success', 'rejection'])(
+    'ignores a late refresh %s after signing in again',
+    async outcome => {
+      await restoreSession()
+      const refreshing = Promise.withResolvers<void>()
+      const late = Promise.withResolvers<typeof renewed>()
+      jest
+        .spyOn(Api, 'post')
+        .mockImplementationOnce(() => {
+          refreshing.resolve()
+
+          return late.promise
+        })
+        .mockResolvedValue({ status: 204 })
+      const request = jest.fn().mockRejectedValue(unauthorized)
+      const result = store.requestWithSession(request)
+      await refreshing.promise
+
+      await store.signOut()
+      const next = await restoreSession()
+
+      if (outcome === 'success') {
+        late.resolve(renewed)
+      } else {
+        late.reject(unauthorized)
+      }
+
+      await expect(result).rejects.toThrow('This session is no longer active.')
+      expect(store.session).toBe(next)
+      expect(next.signal.aborted).toBe(false)
+      expect(request).toHaveBeenCalledTimes(1)
+      expect(NativeAuth.saveSession).not.toHaveBeenCalled()
+      expect(NativeAuth.clearSession).toHaveBeenCalledTimes(1)
+    }
+  )
 })

@@ -8,7 +8,7 @@ import org.json.JSONObject
 
 internal class NativeAuthModule(context: ReactApplicationContext) : NativeAuthSpec(context) {
   private val storage = AuthSessionStorage(context)
-  private val recordFields = listOf("accountId", "sessionToken", "apiOrigin")
+  private val recordFields = listOf("accountId", "accessToken", "refreshToken", "apiOrigin")
 
   override fun saveSession(record: ReadableMap, promise: Promise) {
     try {

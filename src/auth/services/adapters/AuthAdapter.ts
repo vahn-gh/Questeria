@@ -1,10 +1,15 @@
+import type { SessionTokens } from '../../session/types'
 import type {
   RegisterWithPasswordInput,
   SignedInAccountProfile,
 } from '../../types/Auth'
 
-export interface IssuedSessionTokenResponse {
+export interface AccessTokenResponse {
   access_token: string
+}
+
+export interface SessionTokensResponse extends AccessTokenResponse {
+  refresh_token: string
 }
 
 export interface SignedInAccountProfileResponse {
@@ -22,7 +27,18 @@ export class AuthAdapter {
     return { username, password, display_name: displayName }
   }
 
-  static readSessionToken(response: IssuedSessionTokenResponse): string {
+  static readSessionTokens(response: SessionTokensResponse): SessionTokens {
+    return {
+      accessToken: response.access_token,
+      refreshToken: response.refresh_token,
+    }
+  }
+
+  static formatRefresh(refreshToken: string) {
+    return { refresh_token: refreshToken }
+  }
+
+  static readAccessToken(response: AccessTokenResponse): string {
     return response.access_token
   }
 

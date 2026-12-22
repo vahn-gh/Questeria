@@ -36,7 +36,8 @@
   NSError *error = nil;
   [_storage saveSession:@{
     @"accountId": record.accountId(),
-    @"sessionToken": record.sessionToken(),
+    @"accessToken": record.accessToken(),
+    @"refreshToken": record.refreshToken(),
     @"apiOrigin": record.apiOrigin()
   } error:&error];
   if (error) {

@@ -12,12 +12,12 @@ import {
 export class ProfileRest extends AbstractRest {
   /** @throws {Error} */
   async getAccountProfile(
-    sessionToken: string,
+    accessToken: string,
     signal?: AbortSignal
   ): Promise<SignedInAccountProfile> {
     const { data } = await this.api.get<SignedInAccountProfileResponse>('/me', {
       headers: {
-        Authorization: `Bearer ${sessionToken}`,
+        Authorization: `Bearer ${accessToken}`,
       },
       signal,
     })

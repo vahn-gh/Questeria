@@ -28,7 +28,11 @@ Let users sign in with a username and password, Google, or Apple, and keep each 
 - [Backend authentication routes](https://github.com/vahn-gh/Questeria_Backend/blob/main/auth/router.py) handle sign-in. [`GET /me`](https://github.com/vahn-gh/Questeria_Backend/blob/main/main.py) returns `account_id` and nullable `username` and `display_name`. Use `account_id` to recognize the same account after session expiration.
 - Open provider sign-in with React Native `Linking` and use iOS Universal Links and Android App Links for the provider return link. The API handles Google and Apple callbacks; the app receives only a session exchange code and exchanges it with the original client verifier. See the [backend provider flow](https://github.com/vahn-gh/Questeria_Backend/blob/main/auth/utils/provider_sign_in.py) and [React Native linking reference](https://gitlab.com/nash-io/frontend/mobile-app-react-native/-/tree/develop/src/shared/linking).
 - Implement on iOS and Android. Local debug builds can use loopback HTTP for credentials and sync; live provider sign-in needs a public HTTPS dev API, registered provider callbacks, and an associated app link. Release endpoint and domain setup are not part of this feature.
-- Default testing only on iOS, if not specifically stated. Implement both iOS and Android.
+
+## Agent testing
+
+- Test on iOS only unless otherwise specified.
+- Before each agent QA run, wipe all Questeria data on the test device, including Realm, MMKV, cached files, and credentials and keys in iOS Keychain or Android Keystore. Verify the app starts signed out with no local data.
 
 ## New dependencies
 
@@ -43,7 +47,7 @@ None. Reuse React Native Codegen, the existing Jest setup and renderer, and the 
 ## Slices
 
 1. [Integrate credentials and sessions](slices/01-credentials-and-sessions.md) — Implemented
-2. Add backend session renewal and update slice 01’s secure storage, retry, and revocation behavior.
+2. [Renew sessions](slices/02-renew-sessions.md) — In review
 3. Isolate the encrypted Realm and sync lifecycle by account. Preserve and replay pending changes after rejected renewal.
 4. Connect authentication to Quests: startup, offline restore, account switching, and initial sync retry.
 5. Add Google and Apple sign-in.

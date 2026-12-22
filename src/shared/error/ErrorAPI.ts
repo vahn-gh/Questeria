@@ -1,8 +1,9 @@
-import { AxiosError, isAxiosError } from 'axios'
+import { AxiosError, HttpStatusCode, isAxiosError } from 'axios'
 
 import { Toast } from 'shared/components/Toast'
 
-import { ERROR_MESSAGES } from './constants'
+import { ERROR_MESSAGES, SESSION_STORAGE_MESSAGES } from './constants'
+import { isSessionStorageError } from './isSessionStorageError'
 import {
   SERVER_ERROR_STATUS,
   SERVER_ERRORS,
@@ -22,6 +23,7 @@ export interface ParsedError {
 
 interface ErrorParseOptions {
   fallbackMessage?: string
+  sessionStorageOperation?: keyof typeof SESSION_STORAGE_MESSAGES
 }
 
 const serverErrorMessages: readonly unknown[] =
@@ -41,6 +43,20 @@ const isServerErrorValid = (data: unknown): data is ServerErrorResponse =>
   'name' in data &&
   SERVER_ERRORS.includes(data.name)
 
+const getRequestFallback = (url?: string): string => {
+  switch (url) {
+    case '/auth/register':
+    case '/auth/sign-in':
+      return "Couldn't sign in. Try again."
+    case '/me':
+      return "Couldn't load your account. Try again."
+    case '/auth/refresh':
+      return "Couldn't renew your session. Try again."
+    default:
+      return ERROR_MESSAGES.DEFAULT_MESSAGE
+  }
+}
+
 const parseServerError = (error: AxiosError): ServerError => {
   if (!error.response) {
     return error.code === AxiosError.ECONNABORTED ||
@@ -58,6 +74,13 @@ const parseServerError = (error: AxiosError): ServerError => {
 
 export class ErrorAPI {
   static parse = ErrorAPI.parseError
+
+  static isUnauthorized(error: InputErrorType): boolean {
+    return (
+      isAxiosError(error) &&
+      error.response?.status === HttpStatusCode.Unauthorized
+    )
+  }
 
   static show(error: InputErrorType, options?: ErrorParseOptions) {
     const { message } = ErrorAPI.parseError(error, options)
@@ -81,13 +104,18 @@ export class ErrorAPI {
       return error
     }
 
-    const fallbackMessage =
-      options?.fallbackMessage || ERROR_MESSAGES.DEFAULT_MESSAGE
+    if (isSessionStorageError(error)) {
+      const operation = options?.sessionStorageOperation ?? 'save'
+
+      return {
+        isParsedError: true,
+        message: SESSION_STORAGE_MESSAGES[operation],
+      }
+    }
 
     if (isAxiosError(error)) {
       const body: unknown = error.response?.data
       const serverError = isServerErrorValid(body) ? body : undefined
-      // TODO: Have the backend return stable error slugs and map them to messages instead of matching detail text.
       // TODO: Have the backend return stable error slugs and map them to messages instead of matching detail text.
       const detail =
         typeof body === 'object' && body !== null && 'detail' in body
@@ -101,9 +129,35 @@ export class ErrorAPI {
         message:
           typeof detail === 'string' && serverErrorMessages.includes(detail)
             ? detail
-            : fallbackMessage,
+            : (options?.fallbackMessage ??
+              getRequestFallback(error.config?.url)),
       }
     }
+
+    if (
+      error instanceof Error &&
+      error.message === ERROR_MESSAGES.SESSION_EXPIRED
+    ) {
+      return {
+        isParsedError: true,
+        name: ServerError.SessionExpired,
+        status: HttpStatusCode.Unauthorized,
+        message: error.message,
+      }
+    }
+
+    if (
+      error instanceof Error &&
+      Object.values(ERROR_MESSAGES).includes(error.message)
+    ) {
+      return { isParsedError: true, message: error.message }
+    }
+
+    const fallbackMessage =
+      options?.fallbackMessage ??
+      (options?.sessionStorageOperation
+        ? SESSION_STORAGE_MESSAGES[options.sessionStorageOperation]
+        : ERROR_MESSAGES.DEFAULT_MESSAGE)
 
     return {
       isParsedError: true,
