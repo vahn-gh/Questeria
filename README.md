@@ -2,6 +2,8 @@
 
 Questeria is an offline-first app for managing tasks and goals as quests. Organize your quests on boards, earn XP as you complete them, and sketch with Apple PencilKit on iOS. Quest data is stored on your device so you can keep working offline and sync with the server when you're back online.
 
+[Feature specs, implementation slices, and database notes](docs/README.md)
+
 ## Tech stack
 
 - **Mobile:** React Native and TypeScript, with Nitro Modules for native integrations and Apple PencilKit for sketching on iOS.
@@ -12,7 +14,7 @@ Questeria is an offline-first app for managing tasks and goals as quests. Organi
 
 ### Local quest sync
 
-Set up the sibling [Questeria Backend](../Questeria_Backend/README.md) and its local `.env` first. From the backend directory, start PostgreSQL, apply migrations, and leave FastAPI running:
+Set up the sibling [Questeria Backend](https://github.com/vahn-gh/Questeria_Backend/blob/main/README.md) and its local `.env` first. From the backend directory, start PostgreSQL, apply migrations, and leave FastAPI running:
 
 ```sh
 docker compose up -d

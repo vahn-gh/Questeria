@@ -46,6 +46,8 @@ local.properties
 .claude/
 CLAUDE.local.md
 AGENTS.md
+!/AGENTS.md
+!/docs/AGENTS.md
 
 # Nova IDE
 .nova
@@ -99,6 +101,3 @@ e2e-failures
 
 # Local library workspaces (published independently)
 /libraries/
-
-# Local docs
-.docs/

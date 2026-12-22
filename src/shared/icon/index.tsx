@@ -14,7 +14,7 @@ export type IconNameType = keyof typeof ICON_MAP
 
 export const ICON_NAMES = Object.keys(ICON_MAP) as IconNameType[]
 
-interface IProps {
+interface Props {
   name: IconNameType
   colorValue?: string
   color?: ColorNameType
@@ -22,6 +22,7 @@ interface IProps {
   onPress?: () => void
   style?: StyleProp<ViewStyle>
 }
+
 export const Icon = ({
   name,
   colorValue,
@@ -29,7 +30,7 @@ export const Icon = ({
   size = 24,
   onPress,
   style,
-}: IProps) => {
+}: Props) => {
   const colors = useColors()
   const IconFromMap = ICON_MAP[name]
 

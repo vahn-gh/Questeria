@@ -10,6 +10,9 @@ export type ScreenProps<T extends keyof ScreenParamList> =
 type MainNavigatorParamsList = {
   [Screens.RootMain]: undefined
 
+  [Screens.SignInScreen]: undefined
+  [Screens.RegisterScreen]: undefined
+
   [Screens.QuestsScreen]: undefined
   [Screens.DevDesignReference]: undefined
 }
