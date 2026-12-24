@@ -1,4 +1,4 @@
-import { HttpStatusCode, isAxiosError } from 'axios'
+import { HttpStatusCode } from 'axios'
 import {
   action,
   computed,
@@ -8,10 +8,9 @@ import {
 } from 'mobx'
 import { container, singleton } from 'tsyringe'
 
+import { AppError } from 'shared/error/AppError'
 import { ErrorAPI } from 'shared/error/ErrorAPI'
-import { SERVER_ERROR_STATUS } from 'shared/error/ServerError'
-import { ERROR_MESSAGES } from 'shared/error/constants'
-import { isSessionStorageError } from 'shared/error/isSessionStorageError'
+import { ErrorSlug } from 'shared/error/ErrorSlug'
 
 import NativeAuth from '../native/specs/NativeAuth'
 import { AuthRest } from '../services/rest/AuthRest'
@@ -26,20 +25,6 @@ import type {
   RegisterWithPasswordInput,
   SignInWithPasswordInput,
 } from '../types/Auth'
-
-const canRetrySessionActivation = (error: unknown) => {
-  if (!isAxiosError(error)) {
-    return isSessionStorageError(error)
-  }
-
-  const status = error.response?.status
-
-  return (
-    status === undefined ||
-    status === HttpStatusCode.TooManyRequests ||
-    status >= SERVER_ERROR_STATUS
-  )
-}
 
 @singleton()
 export class AuthStore {
@@ -99,9 +84,7 @@ export class AuthStore {
         this.setSession(this.sessionFactory.createFromCredentials(record))
       }
     } catch (error) {
-      throw ErrorAPI.parse(error, {
-        sessionStorageOperation: 'restore',
-      })
+      throw ErrorAPI.parse(error)
     } finally {
       this.setSessionOperationInProgress(false)
     }
@@ -143,7 +126,7 @@ export class AuthStore {
     const session = this.session
 
     if (session === null || session.apiOrigin !== this.authRest.apiOrigin) {
-      throw new Error(ERROR_MESSAGES.INACTIVE_SESSION)
+      throw new AppError(ErrorSlug.InactiveSession)
     }
 
     try {
@@ -175,10 +158,7 @@ export class AuthStore {
       )
       await this.clearSession(session)
     } catch (error) {
-      throw ErrorAPI.parse(error, {
-        fallbackMessage: "Couldn't sign out. Try again.",
-        sessionStorageOperation: this.session ? 'save' : 'clear',
-      })
+      throw ErrorAPI.parse(error)
     } finally {
       this.setSessionOperationInProgress(false)
     }
@@ -198,7 +178,7 @@ export class AuthStore {
       await session.open()
       this.setSession(session)
     } catch (error) {
-      if (session && canRetrySessionActivation(error)) {
+      if (session && AuthStore.canRetrySessionActivation(error)) {
         const { accessToken, refreshToken } = session
         this.setPendingTokens({ accessToken, refreshToken })
       }
@@ -207,6 +187,23 @@ export class AuthStore {
     } finally {
       this.setSessionOperationInProgress(false)
     }
+  }
+
+  private static canRetrySessionActivation(error: unknown) {
+    const { slug, status } = ErrorAPI.parse(error)
+
+    if (status !== undefined) {
+      return (
+        status === HttpStatusCode.TooManyRequests ||
+        status >= HttpStatusCode.InternalServerError
+      )
+    }
+
+    return (
+      slug === ErrorSlug.SessionSaveFailed ||
+      slug === ErrorSlug.Network ||
+      slug === ErrorSlug.Timeout
+    )
   }
 
   private setSession(session: Session | null) {

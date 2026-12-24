@@ -2,18 +2,20 @@ import React from 'react'
 
 import { Modal, Text } from 'react-native'
 
-import { RootNavigator } from '../navigation/RootNavigator'
+import { RootNavigator } from 'shared/navigation/RootNavigator'
+
+import { ErrorAPI } from './ErrorAPI'
 
 // oxlint-disable-next-line typescript/no-empty-object-type
 interface Props {}
 interface State {
-  open: boolean
+  message?: string
 }
 
 export class ApplicationErrorBoundary extends React.Component<Props, State> {
   constructor(props: Props) {
     super(props)
-    this.state = { open: false }
+    this.state = {}
   }
 
   componentDidUpdate() {
@@ -21,11 +23,9 @@ export class ApplicationErrorBoundary extends React.Component<Props, State> {
   }
 
   componentDidCatch(error: Error) {
-    console.error(error)
-
-    this.setState({
-      open: true,
-    })
+    const parsedError = ErrorAPI.parse(error)
+    ErrorAPI.log(parsedError)
+    this.setState({ message: parsedError.message })
   }
 
   render() {
@@ -33,8 +33,8 @@ export class ApplicationErrorBoundary extends React.Component<Props, State> {
       <>
         <RootNavigator />
 
-        <Modal visible={this.state.open}>
-          <Text>Error</Text>
+        <Modal visible={this.state.message !== undefined}>
+          <Text>{this.state.message}</Text>
         </Modal>
       </>
     )

@@ -1,4 +1,4 @@
-import { ServerError } from 'shared/error/ServerError'
+import { ErrorSlug } from 'shared/error/ErrorSlug'
 import { Api } from 'shared/services/AbstractRest'
 
 import NativeAuth from '../native/specs/NativeAuth'
@@ -23,10 +23,17 @@ const refreshToken = 'test-refresh-token'
 const tokens = { accessToken, refreshToken }
 const apiOrigin = 'https://example.test'
 const record = { accountId, ...tokens, apiOrigin }
-const unauthorized = { isAxiosError: true, response: { status: 401 } }
+const invalidAccessToken = {
+  isAxiosError: true,
+  response: { status: 401, data: { slug: 'invalid_access_token' } },
+}
+const sessionExpired = {
+  isAxiosError: true,
+  response: { status: 401, data: { slug: 'session_expired' } },
+}
 const unavailable = { isAxiosError: true, response: { status: 503 } }
 const storageFailure = Object.assign(new Error('Could not save the session.'), {
-  code: 'SESSION_STORAGE',
+  code: 'session_save_failed',
 })
 const renewed = { data: { access_token: 'renewed' } }
 
@@ -118,7 +125,7 @@ describe('AuthStore', () => {
     const post = jest.spyOn(Api, 'post').mockResolvedValue(renewed)
     const get = jest
       .spyOn(Api, 'get')
-      .mockRejectedValueOnce(unauthorized)
+      .mockRejectedValueOnce(invalidAccessToken)
       .mockRejectedValueOnce(unavailable)
       .mockResolvedValue({ data: { account_id: accountId } })
 
@@ -143,19 +150,20 @@ describe('AuthStore', () => {
 
     await expect(
       store.openSession({ accessToken, refreshToken: '' })
-    ).rejects.toThrow('The sign-in response was invalid. Try again.')
+    ).rejects.toMatchObject({ slug: ErrorSlug.InvalidSignInResponse })
 
     expect(get).not.toHaveBeenCalled()
     expect(store.canRetryOpenSession).toBe(false)
   })
 
-  it('does not retry or save a rejected sign-in', async () => {
-    jest.spyOn(Api, 'get').mockRejectedValue(unauthorized)
-    jest.spyOn(Api, 'post').mockRejectedValue(unauthorized)
+  it('does not retry or save a session after rejected renewal', async () => {
+    jest.spyOn(Api, 'get').mockRejectedValue(invalidAccessToken)
+    jest.spyOn(Api, 'post').mockRejectedValue(sessionExpired)
 
-    await expect(store.openSession(tokens)).rejects.toThrow(
-      'Your sign-in expired. Sign in again.'
-    )
+    await expect(store.openSession(tokens)).rejects.toMatchObject({
+      slug: ErrorSlug.SessionExpired,
+      status: 401,
+    })
 
     expect(store.session).toBeNull()
     expect(store.canRetryOpenSession).toBe(false)
@@ -176,11 +184,31 @@ describe('AuthStore', () => {
   it('does not send a protected request without an active session', async () => {
     const request = jest.fn()
 
-    await expect(store.requestWithSession(request)).rejects.toThrow(
-      'This session is no longer active.'
-    )
+    await expect(store.requestWithSession(request)).rejects.toMatchObject({
+      slug: ErrorSlug.InactiveSession,
+    })
     expect(request).not.toHaveBeenCalled()
   })
+
+  it.each([undefined, 'invalid_credentials', 'session_expired'])(
+    'does not renew for a protected request returning 401 with slug %s',
+    async slug => {
+      const session = await restoreSession()
+      const post = jest.spyOn(Api, 'post')
+      const failure = {
+        isAxiosError: true,
+        response: { status: 401, data: { slug } },
+      }
+
+      await expect(
+        store.requestWithSession(jest.fn().mockRejectedValue(failure))
+      ).rejects.toBe(failure)
+
+      expect(post).not.toHaveBeenCalled()
+      expect(store.session).toBe(session)
+      expect(session.signal.aborted).toBe(false)
+    }
+  )
 
   it('shares one renewal and waits for persistence before retrying', async () => {
     const post = jest.spyOn(Api, 'post').mockResolvedValue(renewed)
@@ -194,8 +222,8 @@ describe('AuthStore', () => {
     })
     const request = jest
       .fn()
-      .mockRejectedValueOnce(unauthorized)
-      .mockRejectedValueOnce(unauthorized)
+      .mockRejectedValueOnce(invalidAccessToken)
+      .mockRejectedValueOnce(invalidAccessToken)
       .mockResolvedValue('ok')
 
     const first = store.requestWithSession(request)
@@ -235,20 +263,20 @@ describe('AuthStore', () => {
     const request = jest
       .fn()
       .mockReturnValueOnce(late.promise)
-      .mockRejectedValueOnce(unauthorized)
+      .mockRejectedValueOnce(invalidAccessToken)
       .mockResolvedValue('ok')
     const first = store.requestWithSession(request)
 
     await store.requestWithSession(request)
-    late.reject(unauthorized)
+    late.reject(invalidAccessToken)
     await expect(first).resolves.toBe('ok')
 
     expect(request).toHaveBeenLastCalledWith('renewed', session.signal)
     expect(post).toHaveBeenCalledTimes(1)
   })
 
-  it.each([undefined, 429, 503])(
-    'allows a later renewal after a transient failure (%s)',
+  it.each([undefined, 401, 429, 503])(
+    'keeps the session after a renewal error without a slug (%s)',
     async status => {
       const session = await restoreSession()
       const failure = {
@@ -261,8 +289,8 @@ describe('AuthStore', () => {
         .mockResolvedValue(renewed)
       const request = jest
         .fn()
-        .mockRejectedValueOnce(unauthorized)
-        .mockRejectedValueOnce(unauthorized)
+        .mockRejectedValueOnce(invalidAccessToken)
+        .mockRejectedValueOnce(invalidAccessToken)
         .mockResolvedValue('ok')
 
       await expect(store.requestWithSession(request)).rejects.toBe(failure)
@@ -277,11 +305,11 @@ describe('AuthStore', () => {
   it('rejects a malformed renewal before saving or retrying', async () => {
     const session = await restoreSession()
     jest.spyOn(Api, 'post').mockResolvedValue({ data: { access_token: '' } })
-    const request = jest.fn().mockRejectedValue(unauthorized)
+    const request = jest.fn().mockRejectedValue(invalidAccessToken)
 
-    await expect(store.requestWithSession(request)).rejects.toThrow(
-      'The sign-in response was invalid. Try again.'
-    )
+    await expect(store.requestWithSession(request)).rejects.toMatchObject({
+      slug: ErrorSlug.InvalidSignInResponse,
+    })
     expect(request).toHaveBeenCalledTimes(1)
     expect(NativeAuth.saveSession).not.toHaveBeenCalled()
     expect(store.session).toBe(session)
@@ -291,7 +319,7 @@ describe('AuthStore', () => {
     const session = await restoreSession()
     jest.spyOn(Api, 'post').mockResolvedValue(renewed)
     jest.mocked(NativeAuth.saveSession).mockRejectedValueOnce(storageFailure)
-    const request = jest.fn().mockRejectedValue(unauthorized)
+    const request = jest.fn().mockRejectedValue(invalidAccessToken)
 
     await expect(store.requestWithSession(request)).rejects.toBe(storageFailure)
     expect(request).toHaveBeenCalledTimes(1)
@@ -304,7 +332,7 @@ describe('AuthStore', () => {
     const session = await restoreSession()
     const post = jest
       .spyOn(Api, 'post')
-      .mockRejectedValueOnce(unauthorized)
+      .mockRejectedValueOnce(invalidAccessToken)
       .mockResolvedValueOnce(renewed)
       .mockResolvedValueOnce({ status: 204 })
 
@@ -322,10 +350,13 @@ describe('AuthStore', () => {
   it('reports a storage failure after revocation without exposing the native error', async () => {
     await restoreSession()
     jest.spyOn(Api, 'post').mockResolvedValue({ status: 204 })
-    jest.mocked(NativeAuth.clearSession).mockRejectedValueOnce(storageFailure)
+    jest.mocked(NativeAuth.clearSession).mockRejectedValueOnce({
+      code: 'session_clear_failed',
+      message: 'private native details',
+    })
 
     await expect(store.signOut()).rejects.toEqual({
-      isParsedError: true,
+      slug: ErrorSlug.SessionClearFailed,
       message: "Couldn't clear the saved session. Try again.",
     })
     expect(store.session).toBeNull()
@@ -335,9 +366,9 @@ describe('AuthStore', () => {
     const session = await restoreSession()
     const post = jest
       .spyOn(Api, 'post')
-      .mockRejectedValueOnce(unauthorized)
+      .mockRejectedValueOnce(invalidAccessToken)
       .mockResolvedValueOnce(renewed)
-      .mockRejectedValueOnce(unauthorized)
+      .mockRejectedValueOnce(invalidAccessToken)
       .mockRejectedValueOnce({ isAxiosError: true, response: { status: 503 } })
       .mockResolvedValueOnce({ status: 200 })
 
@@ -345,6 +376,8 @@ describe('AuthStore', () => {
     expect(post).toHaveBeenCalledTimes(3)
     await expect(store.signOut()).rejects.toMatchObject({ status: 503 })
     await expect(store.signOut()).rejects.toMatchObject({
+      slug: ErrorSlug.SignOutFailed,
+      status: 200,
       message: "Couldn't sign out. Try again.",
     })
     expect(store.session?.accessToken).toBe('renewed')
@@ -354,11 +387,13 @@ describe('AuthStore', () => {
 
   it('reports expiration instead of confirming sign-out when refresh is rejected', async () => {
     const session = await restoreSession()
-    const post = jest.spyOn(Api, 'post').mockRejectedValue(unauthorized)
+    const post = jest
+      .spyOn(Api, 'post')
+      .mockRejectedValueOnce(invalidAccessToken)
+      .mockRejectedValueOnce(sessionExpired)
 
     await expect(store.signOut()).rejects.toMatchObject({
-      isParsedError: true,
-      name: ServerError.SessionExpired,
+      slug: ErrorSlug.SessionExpired,
       status: 401,
       message: 'Your sign-in expired. Sign in again.',
     })
@@ -378,9 +413,11 @@ describe('AuthStore', () => {
 
     await store.signOut()
     const next = await restoreSession()
-    late.reject(unauthorized)
+    late.reject(invalidAccessToken)
 
-    await expect(result).rejects.toThrow('This session is no longer active.')
+    await expect(result).rejects.toMatchObject({
+      slug: ErrorSlug.InactiveSession,
+    })
     expect(store.session).toBe(next)
     expect(request).toHaveBeenCalledTimes(1)
     expect(post).toHaveBeenCalledTimes(1)
@@ -400,7 +437,7 @@ describe('AuthStore', () => {
           return late.promise
         })
         .mockResolvedValue({ status: 204 })
-      const request = jest.fn().mockRejectedValue(unauthorized)
+      const request = jest.fn().mockRejectedValue(invalidAccessToken)
       const result = store.requestWithSession(request)
       await refreshing.promise
 
@@ -410,10 +447,12 @@ describe('AuthStore', () => {
       if (outcome === 'success') {
         late.resolve(renewed)
       } else {
-        late.reject(unauthorized)
+        late.reject(sessionExpired)
       }
 
-      await expect(result).rejects.toThrow('This session is no longer active.')
+      await expect(result).rejects.toMatchObject({
+        slug: ErrorSlug.InactiveSession,
+      })
       expect(store.session).toBe(next)
       expect(next.signal.aborted).toBe(false)
       expect(request).toHaveBeenCalledTimes(1)

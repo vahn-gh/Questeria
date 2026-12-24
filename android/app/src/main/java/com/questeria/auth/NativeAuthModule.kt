@@ -17,7 +17,7 @@ internal class NativeAuthModule(context: ReactApplicationContext) : NativeAuthSp
       storage.saveSession(json.toString())
       promise.resolve(null)
     } catch (_: Exception) {
-      promise.reject("SESSION_STORAGE", "Could not save the session.")
+      promise.reject("session_save_failed", "Could not save the session.")
     }
   }
 
@@ -31,7 +31,7 @@ internal class NativeAuthModule(context: ReactApplicationContext) : NativeAuthSp
       }
       promise.resolve(record)
     } catch (_: Exception) {
-      promise.reject("SESSION_STORAGE", "Could not load the session.")
+      promise.reject("session_restore_failed", "Could not load the session.")
     }
   }
 
@@ -40,7 +40,7 @@ internal class NativeAuthModule(context: ReactApplicationContext) : NativeAuthSp
       storage.clearSession()
       promise.resolve(null)
     } catch (_: Exception) {
-      promise.reject("SESSION_STORAGE", "Could not clear the session.")
+      promise.reject("session_clear_failed", "Could not clear the session.")
     }
   }
 }

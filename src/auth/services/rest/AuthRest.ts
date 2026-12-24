@@ -1,6 +1,8 @@
 import { HttpStatusCode } from 'axios'
 import { singleton } from 'tsyringe'
 
+import { AppError } from 'shared/error/AppError'
+import { ErrorSlug } from 'shared/error/ErrorSlug'
 import { AbstractRest } from 'shared/services/AbstractRest'
 
 import type { SessionTokens } from '../../session/types'
@@ -60,7 +62,7 @@ export class AuthRest extends AbstractRest {
     })
 
     if (status !== HttpStatusCode.NoContent) {
-      throw new Error('Sign-out was not confirmed.')
+      throw new AppError(ErrorSlug.SignOutFailed, status)
     }
   }
 }

@@ -1,9 +1,9 @@
-import { HttpStatusCode } from 'axios'
 import { action, makeObservable, observable, reaction } from 'mobx'
 import { AppState } from 'react-native'
 import { container, singleton } from 'tsyringe'
 
 import { ErrorAPI } from 'shared/error/ErrorAPI'
+import { ErrorSlug } from 'shared/error/ErrorSlug'
 import { NetworkStore } from 'shared/store/NetworkStore'
 
 import { ServerSnapshot } from '../types/QuestSync'
@@ -116,7 +116,7 @@ export class QuestsSyncStore {
     try {
       await this.mergeBatchesFrom(meta?.syncToken ?? null)
     } catch (error) {
-      if (ErrorAPI.parse(error).status !== HttpStatusCode.Gone) {
+      if (ErrorAPI.parse(error).slug !== ErrorSlug.SyncTokenExpired) {
         throw error
       }
 

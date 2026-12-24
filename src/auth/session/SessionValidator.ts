@@ -1,4 +1,5 @@
-import { ERROR_MESSAGES } from 'shared/error/constants'
+import { AppError } from 'shared/error/AppError'
+import { ErrorSlug } from 'shared/error/ErrorSlug'
 
 import type { SessionTokens } from './types'
 
@@ -10,7 +11,7 @@ export class SessionValidator {
       typeof refreshToken !== 'string' ||
       !refreshToken
     ) {
-      throw new Error(ERROR_MESSAGES.INVALID_SIGN_IN_RESPONSE)
+      throw new AppError(ErrorSlug.InvalidSignInResponse)
     }
   }
 }
