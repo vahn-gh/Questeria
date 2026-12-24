@@ -3,10 +3,11 @@ import '@abraham/reflection'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 
+import { ApplicationErrorBoundary } from 'shared/error/ErrorBoundary'
 import { CommonStyles } from 'shared/theme/commonStyles'
 
-import { ApplicationErrorBoundary } from './ErrorBoundary'
 import { SplashScreen } from './SplashScreen'
+import { Toast } from './Toast'
 
 function App() {
   return <AppContent />
@@ -28,6 +29,13 @@ const Load = () => {
       <ApplicationErrorBoundary />
 
       <SplashScreen />
+      <Toast
+        ref={c => {
+          if (c) {
+            Toast.instance = c
+          }
+        }}
+      />
     </>
   )
 }

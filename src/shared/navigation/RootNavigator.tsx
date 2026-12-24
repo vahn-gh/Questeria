@@ -6,6 +6,8 @@ import {
 } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 
+import { ErrorAPI } from 'shared/error/ErrorAPI'
+
 import MainNavigator from './navigators/MainNavigator'
 import { Screens } from './types/Screens'
 
@@ -27,7 +29,7 @@ export const RootNavigator = () => {
 
       routeNameRef.current = route
     } catch (e) {
-      console.error(e)
+      ErrorAPI.log(e)
     }
   }, [])
 

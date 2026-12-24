@@ -89,7 +89,8 @@ export const useCredentialsForm = (mode: CredentialsFormMode) => {
         await authStore.signIn(credentials)
       }
     } catch (error) {
-      setAuthError(ErrorAPI.parse(error).message)
+      const parsedError = ErrorAPI.parse(error)
+      setAuthError(parsedError.message)
 
       if (!authStore.canRetryOpenSession) {
         return
@@ -105,7 +106,8 @@ export const useCredentialsForm = (mode: CredentialsFormMode) => {
     try {
       await authStore.retryOpenSession()
     } catch (error) {
-      setAuthError(ErrorAPI.parse(error).message)
+      const parsedError = ErrorAPI.parse(error)
+      setAuthError(parsedError.message)
     }
   }, [authStore])
 

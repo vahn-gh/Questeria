@@ -2,7 +2,8 @@ import { TurboModuleRegistry, type TurboModule } from 'react-native'
 
 export type SessionRecord = {
   accountId: string
-  sessionToken: string
+  accessToken: string
+  refreshToken: string
   apiOrigin: string
 }
 

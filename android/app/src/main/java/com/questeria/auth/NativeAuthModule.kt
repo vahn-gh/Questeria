@@ -8,7 +8,7 @@ import org.json.JSONObject
 
 internal class NativeAuthModule(context: ReactApplicationContext) : NativeAuthSpec(context) {
   private val storage = AuthSessionStorage(context)
-  private val recordFields = listOf("accountId", "sessionToken", "apiOrigin")
+  private val recordFields = listOf("accountId", "accessToken", "refreshToken", "apiOrigin")
 
   override fun saveSession(record: ReadableMap, promise: Promise) {
     try {
@@ -17,7 +17,7 @@ internal class NativeAuthModule(context: ReactApplicationContext) : NativeAuthSp
       storage.saveSession(json.toString())
       promise.resolve(null)
     } catch (_: Exception) {
-      promise.reject("SESSION_STORAGE", "Could not save the session.")
+      promise.reject("session_save_failed", "Could not save the session.")
     }
   }
 
@@ -31,7 +31,7 @@ internal class NativeAuthModule(context: ReactApplicationContext) : NativeAuthSp
       }
       promise.resolve(record)
     } catch (_: Exception) {
-      promise.reject("SESSION_STORAGE", "Could not load the session.")
+      promise.reject("session_restore_failed", "Could not load the session.")
     }
   }
 
@@ -40,7 +40,7 @@ internal class NativeAuthModule(context: ReactApplicationContext) : NativeAuthSp
       storage.clearSession()
       promise.resolve(null)
     } catch (_: Exception) {
-      promise.reject("SESSION_STORAGE", "Could not clear the session.")
+      promise.reject("session_clear_failed", "Could not clear the session.")
     }
   }
 }
