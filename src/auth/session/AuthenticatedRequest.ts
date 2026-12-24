@@ -1,7 +1,7 @@
 import { container } from 'tsyringe'
 
 import { ErrorAPI } from 'shared/error/ErrorAPI'
-import { ERROR_MESSAGES } from 'shared/error/constants'
+import { ErrorSlug } from 'shared/error/ErrorSlug'
 
 import { AuthRest } from '../services/rest/AuthRest'
 import type { Session } from './Session'
@@ -21,7 +21,7 @@ export class AuthenticatedRequest {
     try {
       return await request(accessToken, signal)
     } catch (error) {
-      if (!ErrorAPI.isUnauthorized(error)) {
+      if (ErrorAPI.parse(error).slug !== ErrorSlug.InvalidAccessToken) {
         throw error
       }
     }
@@ -63,13 +63,15 @@ export class AuthenticatedRequest {
     } catch (error) {
       this.session.checkSession()
 
-      if (!ErrorAPI.isUnauthorized(error)) {
+      const parsedError = ErrorAPI.parse(error)
+
+      if (parsedError.slug !== ErrorSlug.SessionExpired) {
         throw error
       }
 
       this.session.expire()
 
-      throw new Error(ERROR_MESSAGES.SESSION_EXPIRED)
+      throw parsedError
     }
 
     await this.session.updateAccessToken(accessToken)

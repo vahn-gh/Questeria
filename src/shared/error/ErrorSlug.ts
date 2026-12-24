@@ -1,0 +1,26 @@
+export enum ErrorSlug {
+  InvalidCredentials = 'invalid_credentials',
+  InvalidAccessToken = 'invalid_access_token',
+  SessionExpired = 'session_expired',
+  UsernameTaken = 'username_taken',
+  InvalidRegistrationPassword = 'invalid_registration_password',
+  TooManySignInAttempts = 'too_many_sign_in_attempts',
+  InvalidSignInState = 'invalid_sign_in_state',
+  ProviderSignInFailed = 'provider_sign_in_failed',
+  ProviderSignInUnavailable = 'provider_sign_in_unavailable',
+  InvalidSyncToken = 'invalid_sync_token',
+  SyncTokenExpired = 'sync_token_expired',
+  ValidationFailed = 'validation_failed',
+
+  SessionSaveFailed = 'session_save_failed',
+  SessionRestoreFailed = 'session_restore_failed',
+  SessionClearFailed = 'session_clear_failed',
+  InactiveSession = 'inactive_session',
+  InvalidSignInResponse = 'invalid_sign_in_response',
+  SignInUnavailable = 'sign_in_unavailable',
+  SignOutFailed = 'sign_out_failed',
+
+  Network = 'network',
+  Timeout = 'timeout',
+  Unknown = 'unknown',
+}

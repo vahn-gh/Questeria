@@ -1,7 +1,7 @@
 ---
 slice: 01
 title: Return error slugs from the backend
-status: draft
+status: implemented
 spec: ../spec.md
 ---
 
@@ -13,13 +13,14 @@ Let the app distinguish auth, quest sync, and request validation failures withou
 
 ## Steps
 
-- [ ] Define public error slugs in [shared/errors.py](https://github.com/vahn-gh/Questeria_Backend/blob/main/shared/errors.py). In [main.py](https://github.com/vahn-gh/Questeria_Backend/blob/main/main.py), return only `{"slug":"username_taken"}` or the corresponding slug. Preserve HTTP status and headers. Map FastAPI request validation failures to `validation_failed` (422) without returning submitted values.
-- [ ] Assign slugs at the failure sites in [auth/router.py](https://github.com/vahn-gh/Questeria_Backend/blob/main/auth/router.py) and [auth/utils/dependencies.py](https://github.com/vahn-gh/Questeria_Backend/blob/main/auth/utils/dependencies.py). Keep unknown usernames and wrong passwords indistinguishable.
-- [ ] In [quest_sync/router.py](https://github.com/vahn-gh/Questeria_Backend/blob/main/quest_sync/router.py), distinguish malformed tokens from expired ones. Never serialize exception text.
-- [ ] Extend the [auth](https://github.com/vahn-gh/Questeria_Backend/blob/main/tests/test_auth.py) and [sync](https://github.com/vahn-gh/Questeria_Backend/blob/main/quest_sync/tests/test_api.py) tests to assert exact response bodies, statuses, and existing `WWW-Authenticate` headers.
-- [ ] Run Ruff formatting and lint checks. Set `status: in-review` and wait for code review.
-- [ ] Run `uv run python -m unittest discover` with `TEST_DATABASE_URL` set to a migrated disposable PostgreSQL database. Confirm the integration tests ran.
-- [ ] Set `status: implemented` after review and verification.
+- [x] Define public error slugs in [shared/errors.py](https://github.com/vahn-gh/Questeria_Backend/blob/main/shared/errors.py). In [main.py](https://github.com/vahn-gh/Questeria_Backend/blob/main/main.py), return only `{"slug":"username_taken"}` or the corresponding slug. Preserve HTTP status and headers. Map FastAPI request validation failures to `validation_failed` (422) without returning submitted values.
+- [x] Assign slugs at the failure sites in [auth/router.py](https://github.com/vahn-gh/Questeria_Backend/blob/main/auth/router.py) and [auth/utils/dependencies.py](https://github.com/vahn-gh/Questeria_Backend/blob/main/auth/utils/dependencies.py). Keep unknown usernames and wrong passwords indistinguishable.
+- [x] In [quest_sync/router.py](https://github.com/vahn-gh/Questeria_Backend/blob/main/quest_sync/router.py), distinguish malformed tokens from expired ones. Never serialize exception text.
+- [x] Extend the [auth](https://github.com/vahn-gh/Questeria_Backend/blob/main/tests/test_auth.py) and [sync](https://github.com/vahn-gh/Questeria_Backend/blob/main/quest_sync/tests/test_api.py) tests to assert exact response bodies, statuses, and existing `WWW-Authenticate` headers.
+- [x] Run Ruff formatting and lint checks. Set `status: in-review`.
+- [x] Wait for code review.
+- [x] Run `uv run python -m unittest discover` with `TEST_DATABASE_URL` set to a migrated disposable PostgreSQL database. All 61 tests passed, including auth and quest sync integration tests. None skipped.
+- [x] Set `status: implemented` after review and verification.
 
 ## Decisions
 

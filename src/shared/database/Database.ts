@@ -1,6 +1,7 @@
 import Realm from 'realm'
 import { singleton } from 'tsyringe'
 
+import { ErrorAPI } from 'shared/error/ErrorAPI'
 import { QuestOutboxSchema } from 'src/quests/services/schemas/QuestOutboxSchema'
 import { QuestsSchema } from 'src/quests/services/schemas/QuestsSchema'
 import { SyncMetaSchema } from 'src/quests/services/schemas/SyncMetaSchema'
@@ -50,7 +51,7 @@ export class Database {
 
       return this.dbInstance
     } catch (err) {
-      console.error('[DB] Database connection failed: ', err)
+      ErrorAPI.log(err)
     }
   }
 

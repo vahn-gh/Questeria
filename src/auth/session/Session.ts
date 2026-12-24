@@ -1,7 +1,8 @@
 import { type IObservableValue, observable, runInAction } from 'mobx'
 import { container } from 'tsyringe'
 
-import { ERROR_MESSAGES } from 'shared/error/constants'
+import { AppError } from 'shared/error/AppError'
+import { ErrorSlug } from 'shared/error/ErrorSlug'
 
 import { ProfileRest } from '../services/rest/ProfileRest'
 import { AuthenticatedRequest } from './AuthenticatedRequest'
@@ -75,7 +76,7 @@ export class Session {
 
   checkSession() {
     if (this.signal.aborted) {
-      throw new Error(ERROR_MESSAGES.INACTIVE_SESSION)
+      throw new AppError(ErrorSlug.InactiveSession)
     }
   }
 }

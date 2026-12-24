@@ -1,4 +1,5 @@
-import { ERROR_MESSAGES } from 'shared/error/constants'
+import { AppError } from 'shared/error/AppError'
+import { ErrorSlug } from 'shared/error/ErrorSlug'
 
 import type { AuthRest } from '../services/rest/AuthRest'
 import { Session } from './Session'
@@ -21,7 +22,7 @@ export class SessionFactory {
     const apiOrigin = this.authRest.apiOrigin
 
     if (!apiOrigin) {
-      throw new Error(ERROR_MESSAGES.SIGN_IN_UNAVAILABLE)
+      throw new AppError(ErrorSlug.SignInUnavailable)
     }
 
     const { accessToken, refreshToken } = await this.getTokens(input)

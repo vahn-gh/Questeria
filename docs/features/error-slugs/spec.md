@@ -1,6 +1,6 @@
 # Error slugs
 
-Status: draft
+Status: implemented
 
 ## Goal
 
@@ -36,8 +36,8 @@ None.
 
 ## Slices
 
-1. [Return error slugs from the backend](slices/01-backend-error-slugs.md) — Draft
-2. Replace the app’s resolvers with slug lookup and migrate local errors, native storage failures, and their callers together.
+1. [Return error slugs from the backend](slices/01-backend-error-slugs.md) — Implemented
+2. [Handle error slugs in the app](slices/02-app-error-slugs.md) — Implemented
 
 ## Out of scope
 
